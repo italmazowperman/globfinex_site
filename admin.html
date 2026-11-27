@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Globfinex — админ-панель (демо)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--blue:#1A2B6D;--navy:#0F1440;--bg:#F7F2EA;--card:#FFFDF9;--line:#E7DFD2;--ink:#1B2333;--muted:#5E6675}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font-family:Manrope,system-ui,sans-serif;color:var(--ink)}
+button,input{font:inherit}button{cursor:pointer}
+.app{min-height:100vh;display:flex;flex-wrap:wrap}
+aside{flex:1 1 240px;max-width:100%;background:var(--navy);color:var(--card);padding:24px 16px}
+.logo{display:flex;align-items:center;gap:10px;padding:0 8px 24px}
+.mark{width:34px;height:34px;border-radius:9px;background:var(--bg);color:var(--navy);display:flex;align-items:center;justify-content:center;font-weight:800}
+.tag{font-size:11px;font-weight:700;background:rgba(255,253,249,.15);border-radius:6px;padding:2px 6px}
+nav{display:flex;flex-direction:column;gap:2px}
+.item{text-align:left;border:0;border-radius:10px;padding:11px 12px;font-size:14px;font-weight:700;background:transparent;color:var(--card);opacity:.82}
+.item.on{background:rgba(255,253,249,.16);opacity:1}
+main{flex:999 1 560px;min-width:0;padding:28px 32px 64px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:24px}
+h1{margin:0;font-size:28px;font-weight:800}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
+.tiles .v{font-size:30px;font-weight:800;margin-top:6px}
+.muted{color:var(--muted);font-size:13px}
+.okbar{margin-top:20px;background:#E6F2EB;color:#1F6B45;border-radius:12px;padding:14px 18px;font-weight:600;font-size:14px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.tools input{flex:1 1 300px;min-width:0;height:44px;border:1px solid var(--line);border-radius:10px;padding:0 14px;background:var(--card)}
+.btn{height:44px;padding:0 18px;border:0;border-radius:10px;background:var(--blue);color:var(--card);font-weight:700}
+.tbl{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:760px}
+th{text-align:left;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.4px;padding:14px 18px}
+td{padding:14px 18px;border-top:1px solid #EFE8DC}
+.badge{border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700}
+.ok{background:#E6F2EB;color:#1F6B45}.way{background:#FBEBD3;color:#8A4B00}.wait{background:#ECE7DE;color:#3E4656}.bad{background:#FBE3E3;color:#9B1C1C}
+.ol{border:1px solid var(--blue);background:transparent;color:var(--blue);border-radius:8px;padding:6px 12px;font-weight:700;font-size:13px}
+.two{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.two>.card{flex:1 1 320px;padding:24px;display:flex;flex-direction:column;gap:14px}
+.scan{height:160px;border:2px dashed #C9BFAE;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#6B6355;font-size:14px;font-weight:600}
+label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}
+label input{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 14px;background:var(--card)}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;font-size:14px}
+#issue{height:50px;border:0;border-radius:12px;font-weight:800;font-size:15px;background:var(--blue);color:var(--card)}
+#issue.done{background:#1F6B45}
+.empty{border-style:dashed;border-color:#C9BFAE;padding:48px;text-align:center;color:var(--muted)}
+.demo{background:var(--blue);color:var(--card);text-align:center;font-size:12px;padding:6px}
+.demo a{color:#C9D2F2}
+.sr{position:absolute;left:-9999px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="demo">Демо-макет · данные тестовые · <a href="index.html">открыть клиентский сайт</a></div>
+<div class="app">
+<aside>
+<div class="logo"><div class="mark">G</div><b style="font-size:18px">Globfinex</b><span class="tag">admin</span></div>
+<nav aria-label="Разделы админки">
+<button class="item on" data-tab="dash">Дашборд</button>
+<button class="item" data-tab="cargo">Грузы</button>
+<button class="item" data-tab="scan">Выдача</button>
+<button class="item" data-tab="other">Клиенты</button>
+<button class="item" data-tab="other">Витрина</button>
+<button class="item" data-tab="other">Справочник</button>
+<button class="item" data-tab="other">Чаты</button>
+<button class="item" data-tab="other">Настройки</button>
+</nav>
+</aside>
+<main>
+<div class="top"><h1 id="title">Дашборд</h1><div class="muted" style="font-size:14px">Оператор · <b style="color:var(--ink)">Айна М.</b></div></div>
+
+<section data-view="dash">
+<div class="tiles">
+<div class="card"><div class="muted">Грузы в пути</div><div class="v">—</div></div>
+<div class="card"><div class="muted">Ждут выдачи</div><div class="v">—</div></div>
+<div class="card"><div class="muted">Новые клиенты за неделю</div><div class="v">—</div></div>
+<div class="card"><div class="muted">Непрочитанные чаты</div><div class="v" style="color:var(--blue)">—</div></div>
+</div>
+<div class="okbar">Интеграция с трекингом подрядчика работает · последняя проверка [время]</div>
+</section>
+
+<section data-view="cargo" hidden>
+<div class="tools"><label class="sr" for="q">Поиск</label><input id="q" placeholder="Трек-номер, код клиента или телефон"><button class="btn" type="button">+ Принять груз</button></div>
+<div class="tbl"><table>
+<thead><tr><th>Трек подрядчика</th><th>Клиент</th><th>Статус подрядчика</th><th>Наш статус</th><th></th></tr></thead>
+<tbody>
+<tr><td><b>435356005753745</b></td><td>GLFAG0482</td><td>Прибыл в Ашхабад</td><td><span class="badge way">Ждёт приёмки</span></td><td style="text-align:right"><button class="ol">Принять и печать</button></td></tr>
+<tr><td><b>YT0726016445112</b></td><td>GLFMR1937</td><td>В пути</td><td><span class="badge wait">—</span></td><td style="text-align:right"><button class="ol">Открыть</button></td></tr>
+<tr><td><b>SF1489002375</b></td><td>не привязан</td><td>Прибыл в Ашхабад</td><td><span class="badge bad">Нет клиента</span></td><td style="text-align:right"><button class="ol">Привязать</button></td></tr>
+<tr><td><b>JT3020118845</b></td><td>GLFAG0067</td><td>Прибыл в Ашхабад</td><td><span class="badge ok">Доставлено</span></td><td style="text-align:right"><button class="ol">Открыть</button></td></tr>
+</tbody></table></div>
+</section>
+
+<section data-view="scan" hidden>
+<div class="two">
+<div class="card"><b style="font-size:18px">Сканируйте штрих-код</b><div class="scan">Камера или USB-сканер</div><label>Или введите номер<input value="GLF-000123"></label></div>
+<div class="card"><div class="muted">Найден груз GLF-000123</div><b style="font-size:20px">Аманов Мерген · GLFAG0482</b>
+<div class="facts"><div><div class="muted">Трек</div><b>…5753745</b></div><div><div class="muted">Вес</div><b>2,54 кг</b></div><div><div class="muted">Мест</div><b>1</b></div></div>
+<button id="issue" type="button">Выдать клиенту</button></div>
+</div>
+</section>
+
+<section data-view="other" hidden><div class="card empty">Раздел «<span id="otherName"></span>» появится в следующей итерации макета</div></section>
+</main>
+</div>
+<script>
+document.querySelectorAll('.item').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('.item').forEach((x) => x.classList.toggle('on', x === b));
+  document.querySelectorAll('[data-view]').forEach((v) => v.hidden = v.dataset.view !== b.dataset.tab);
+  document.getElementById('title').textContent = b.textContent;
+  document.getElementById('otherName').textContent = b.textContent;
+});
+const issue = document.getElementById('issue');
+issue.onclick = () => { issue.textContent = 'Выдано ✓ · клиенту отправлено уведомление'; issue.classList.add('done'); };
+</script>
+</body>
+</html>
