@@ -197,7 +197,8 @@ function orderDetailHtml(o) {
   if (o.buyout && o.buyout.enabled) h += '<span>Выкуп товара<div class="muted">' + E(o.buyout.details) + '</div></span><b>' + GLF.money(o.buyout.amount) + ' ' + E(o.buyout.currency) + '</b>';
   h += '<span style="border-top:1px solid var(--line);padding-top:8px">Итого</span><b style="border-top:1px solid var(--line);padding-top:8px">' + GLF.moneyMap(t.due) + '</b><span>Оплачено</span><b>' + GLF.moneyMap(t.paid) + '</b><span>Остаток</span><b style="color:' + (t.isPaid ? 'var(--ok)' : 'var(--bad)') + '">' + (t.isPaid ? '0' : GLF.moneyMap(t.rest)) + '</b></div>';
   if (o.payments.length) h += '<div class="muted" style="margin-top:12px">Платежи: ' + o.payments.map(function (p) { return GLF.fdate(p.at) + ' — ' + GLF.money(p.amount) + ' ' + E(p.currency); }).join('; ') + '</div>';
-  if (o.issuedAt) h += '<button class="btn ghost" type="button" data-receipt="' + E(o.code) + '" style="margin-top:14px">Документ выдачи</button>';
+  var docs = GLF.issuesOf(o.code);
+  if (docs.length) h += '<div class="row" style="margin-top:14px;gap:8px">' + docs.map(function (d, i) { return '<button class="btn ghost sm" type="button" data-receipt="' + E(o.code) + '|' + i + '">Документ выдачи' + (docs.length > 1 ? ' №' + (i + 1) + ' · ' + GLF.fdate(d.at) : '') + '</button>'; }).join('') + '</div>';
   return h + '</div></div>';
 }
 
@@ -206,9 +207,9 @@ function openOrder(code) {
   var m = GLF.modal(orderDetailHtml(o), true); bindCommon(m.el);
 }
 
-function openReceipt(code) {
-  var o = GLF.order(code), c = GLF.client(o.clientId);
-  var m = GLF.modal('<div class="row noprint" style="margin-bottom:12px"><h2 style="margin:0">Документ выдачи</h2><span class="sp"></span><button class="btn sm" type="button" id="pr">Печать / PDF</button></div>' + GLF.receiptHtml([o], c, o.code.replace('GLF', 'R-'), o.issuedAt), true);
+function openReceipt(ref) {
+  var parts = String(ref).split('|'), doc = GLF.issuesOf(parts[0])[Number(parts[1] || 0)]; if (!doc) return;
+  var m = GLF.modal('<div class="row noprint" style="margin-bottom:12px"><h2 style="margin:0">Документ выдачи</h2><span class="sp"></span><button class="btn sm" type="button" id="pr">Печать / PDF</button></div>' + GLF.issueDocHtml(doc), true);
   m.el.querySelector('#pr').onclick = function () { window.print(); };
 }
 
