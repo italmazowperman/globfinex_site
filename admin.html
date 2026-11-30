@@ -407,7 +407,7 @@ function drawIssue() {
 }
 
 function vClients() {
-  $('#app').innerHTML = '<div class="row" style="margin-bottom:14px"><label class="sr" for="q">Поиск</label><input class="in" id="q" style="flex:1 1 280px" placeholder="Код, имя, телефон, логин или город"></div><div id="list"></div>';
+  $('#app').innerHTML = '<div class="row" style="margin-bottom:14px"><label class="sr" for="q">Поиск</label><input class="in" id="q" style="flex:1 1 280px" placeholder="Код, имя, телефон, логин или город"><button class="btn" type="button" id="newClient">+ Создать клиента</button></div><div id="list"></div>';
   var draw = function () {
     var q = $('#q').value.trim().toLowerCase(), db = GLF.load();
     var list = db.clients.filter(function (c) { return !q || [c.code, c.name, c.phone, c.login, c.city].join(' ').toLowerCase().indexOf(q) >= 0; });
@@ -415,11 +415,51 @@ function vClients() {
     list.forEach(function (c) { var os = GLF.ordersOf(c.id), debt = os.filter(function (o) { return !GLF.totals(o).isPaid; }).length; h += '<tr class="click" data-client="' + c.id + '"><td><b>' + E(c.code) + '</b></td><td>' + E(c.name) + '</td><td>' + E(GLF.fmtPhone(c.phone)) + '</td><td>' + E(c.city) + '</td><td>' + E(c.login) + '</td><td>' + os.length + '</td><td>' + (debt ? '<span class="badge b-bad">' + debt + ' заказ.</span>' : '—') + '</td></tr>'; });
     $('#list').innerHTML = h + '</tbody></table></div>';
   };
-  $('#q').oninput = draw; draw();
+  $('#q').oninput = draw; $('#newClient').onclick = createClient; draw();
+}
+function genPass() { var s = ''; for (var i = 0; i < 6; i++) s += Math.floor(Math.random() * 10); return s; }
+function createClient() {
+  var regions = GLF.REGIONS.map(function (r) { return '<option value="' + r[0] + '">' + r[1] + ' (' + r[0] + ')</option>'; }).join('');
+  var m = GLF.modal('<h2 style="font-size:22px">Новый клиент</h2><p class="muted" style="margin-top:-6px">Для клиентов, которые пришли в офис или позвонили. Код клиента присвоится автоматически, логин и пароль передайте клиенту — он сможет войти на сайт.</p><form id="cf" class="grid2">' +
+    '<label class="f full">ФИО<input class="in" name="name" autocomplete="off"></label>' +
+    '<label class="f">Телефон<div class="row" style="gap:0;flex-wrap:nowrap"><span class="in" style="width:auto;display:flex;align-items:center;border-radius:10px 0 0 10px;background:var(--bg)">+993</span><input class="in" name="phone" inputmode="numeric" placeholder="65 12 34 56" style="border-radius:0 10px 10px 0;border-left:0"></div></label>' +
+    '<label class="f">Email (необязательно)<input class="in" type="email" name="email"></label>' +
+    '<label class="f">Велаят<select class="in" name="region">' + regions + '</select></label>' +
+    '<label class="f">Город<input class="in" name="city"></label>' +
+    '<label class="f">Логин<input class="in" name="login" autocomplete="off"></label>' +
+    '<label class="f">Временный пароль<div class="row" style="gap:6px;flex-wrap:nowrap"><input class="in" name="pass" autocomplete="off" value="' + genPass() + '"><button class="btn sm light" type="button" id="gp" style="height:44px">Новый</button></div></label>' +
+    '<div class="f full" style="font-size:13px;font-weight:600">Код клиента (присвоится при сохранении)<div class="in" id="codePrev" style="display:flex;align-items:center;background:var(--bg);font-weight:800;color:var(--blue)"></div></div>' +
+    '<div class="full" id="cerr" style="color:var(--bad);font-weight:600;font-size:13px"></div><div class="full row"><button class="btn" type="submit">Создать клиента</button><label class="row" style="gap:8px;font-weight:600"><input type="checkbox" id="thenOrder" style="width:18px;height:18px"> сразу создать заказ</label></div></form>', true);
+  var f = m.el.querySelector('#cf');
+  var prev = function () { m.el.querySelector('#codePrev').textContent = 'GLF' + f.region.value + '····'; };
+  f.region.onchange = prev; prev();
+  m.el.querySelector('#gp').onclick = function () { f.pass.value = genPass(); };
+  f.name.oninput = function () { if (f.login.dataset.touched) return; var ph = GLF.normPhone(f.phone.value).replace('+993', ''); if (ph.length === 8) f.login.value = 'u' + ph; };
+  f.phone.oninput = f.name.oninput; f.login.oninput = function () { f.login.dataset.touched = '1'; };
+  f.onsubmit = function (e) {
+    e.preventDefault(); var db = GLF.load(), err = function (t) { m.el.querySelector('#cerr').textContent = t; };
+    var phone = GLF.normPhone(f.phone.value), login = f.login.value.trim().toLowerCase(), email = f.email.value.trim();
+    if (f.name.value.trim().length < 3) return err('Укажите имя и фамилию');
+    if (!GLF.phoneOk(phone)) return err('Неверный номер: нужно 8 цифр, код оператора 61–65, 71 или 72');
+    var dup = db.clients.filter(function (c) { return c.phone === phone; })[0];
+    if (dup) return err('Этот номер уже есть у клиента ' + dup.name + ' (' + dup.code + ')');
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return err('Некорректный email');
+    if (!f.city.value.trim()) return err('Укажите город');
+    if (!/^[a-z0-9_.-]{3,30}$/.test(login)) return err('Логин: от 3 символов, латиница, цифры, точка, дефис');
+    if (db.clients.some(function (c) { return c.login === login; })) return err('Такой логин уже занят');
+    if (f.pass.value.length < 6) return err('Пароль — не короче 6 символов');
+    var c = { id: 'c' + Date.now(), code: GLF.newClientCode(f.region.value), name: f.name.value.trim(), phone: phone, email: email, region: f.region.value, city: f.city.value.trim(), login: login, pass: f.pass.value, created: new Date().toISOString(), byAdmin: true };
+    db.clients.push(c); GLF.save(); m.close(); render();
+    if (m.el.querySelector('#thenOrder').checked) { createOrder({ clientId: c.id }); GLF.toast('Клиент ' + c.code + ' создан'); return; }
+    GLF.modal('<h2>Клиент создан</h2><div style="font-size:28px;font-weight:800;color:var(--blue)">' + E(c.code) + '</div><p>' + E(c.name) + ' · ' + E(GLF.fmtPhone(c.phone)) + '</p><div class="card" style="padding:14px 16px"><div>Логин: <b>' + E(c.login) + '</b></div><div>Временный пароль: <b>' + E(c.pass) + '</b></div></div><p class="muted">Передайте клиенту код, логин и пароль (SMS или лично). Пароль больше нигде не показывается.</p><div class="row"><button class="btn" type="button" id="co2">+ Создать заказ</button><button class="btn ghost" type="button" id="card2">Карточка клиента</button></div>');
+    var mm = document.querySelectorAll('.modal'), last = mm[mm.length - 1];
+    last.querySelector('#co2').onclick = function () { last.parentNode.remove(); createOrder({ clientId: c.id }); };
+    last.querySelector('#card2').onclick = function () { last.parentNode.remove(); openClient(c.id); };
+  };
 }
 function openClient(id) {
   var c = GLF.client(id), os = GLF.ordersOf(id);
-  var m = GLF.modal('<h2 style="font-size:22px">' + E(c.name) + ' <span class="badge b-blue">' + E(c.code) + '</span></h2><div class="grid3" style="margin-bottom:16px"><div><span class="muted">Телефон</span><br><b>' + E(GLF.fmtPhone(c.phone)) + '</b></div><div><span class="muted">Email</span><br><b>' + E(c.email) + '</b></div><div><span class="muted">Город</span><br><b>' + E(c.city) + ', ' + E(GLF.regionName(c.region)) + '</b></div><div><span class="muted">Логин</span><br><b>' + E(c.login) + '</b></div><div><span class="muted">Зарегистрирован</span><br><b>' + GLF.fdate(c.created) + '</b></div></div>' +
+  var m = GLF.modal('<h2 style="font-size:22px">' + E(c.name) + ' <span class="badge b-blue">' + E(c.code) + '</span></h2><div class="grid3" style="margin-bottom:16px"><div><span class="muted">Телефон</span><br><b>' + E(GLF.fmtPhone(c.phone)) + '</b></div><div><span class="muted">Email</span><br><b>' + E(c.email || '—') + '</b></div><div><span class="muted">Город</span><br><b>' + E(c.city) + ', ' + E(GLF.regionName(c.region)) + '</b></div><div><span class="muted">Логин</span><br><b>' + E(c.login) + '</b></div><div><span class="muted">Зарегистрирован</span><br><b>' + GLF.fdate(c.created) + '</b></div></div>' +
     '<div class="row" style="margin-bottom:12px"><h2 style="margin:0">Заказы · ' + os.length + '</h2><span class="sp"></span><button class="btn sm" type="button" id="co">+ Создать заказ</button></div>' + orderTable(os), true);
   m.el.querySelector('#co').onclick = function () { m.close(); createOrder({ clientId: id }); };
   m.el.addEventListener('click', function (e) { var r = e.target.closest('[data-order]'); if (r) openOrder(r.getAttribute('data-order')); });
