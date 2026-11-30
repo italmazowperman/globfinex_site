@@ -132,8 +132,13 @@ var GLF = (function () {
   function trackEvents(track) { var t = load().tracker[track]; return t || []; }
   function parcelArrived(p) { return trackEvents(p.track).some(function (e) { return e.final; }); }
 
+  /* Посылка выдана: своя отметка или (для старых данных) отметка всего заказа */
+  function parcelIssued(o, p) { return !!(p.issuedAt || o.issuedAt); }
+  function readyParcels(o) { return o.parcels.filter(function (p) { return p.receivedAt && !parcelIssued(o, p); }); }
   function status(o) {
     if (o.issuedAt) return { key: 'issued', text: 'Выдан', cls: 'b-ok' };
+    var iss = o.parcels.filter(function (p) { return p.issuedAt; }).length;
+    if (iss > 0) return { key: 'partialIssued', text: 'Выдан частично · ' + iss + ' из ' + o.parcels.length, cls: 'b-blue' };
     var rec = o.parcels.filter(function (p) { return p.receivedAt; }).length;
     if (rec === o.parcels.length && rec > 0) return { key: 'received', text: 'В пункте выдачи', cls: 'b-blue' };
     if (rec > 0) return { key: 'partial', text: 'Принят частично', cls: 'b-blue' };
@@ -166,12 +171,14 @@ var GLF = (function () {
       });
       if (p.receivedAt) items.push({ at: p.receivedAt, text: 'Принят в пункте выдачи Globfinex', sub: label, kind: 'ours' });
     });
-    if (o.issuedAt) items.push({ at: o.issuedAt, text: 'Выдан клиенту', sub: '', kind: 'ours' });
+    var anyP = false;
+    o.parcels.forEach(function (p, i) { if (p.issuedAt) { anyP = true; items.push({ at: p.issuedAt, text: 'Выдан клиенту', sub: multi ? 'Посылка ' + (i + 1) + ' из ' + o.parcels.length : '', kind: 'ours' }); } });
+    if (o.issuedAt && !anyP) items.push({ at: o.issuedAt, text: 'Выдан клиенту', sub: '', kind: 'ours' });
     items.sort(function (a, b) { return a.at < b.at ? -1 : 1; });
     var st = status(o).key, next = [];
     if (st !== 'issued') {
-      if (['received'].indexOf(st) < 0) next.push('Принят в пункте выдачи Globfinex');
-      next.push('Выдан клиенту');
+      if (st !== 'received' && !(st === 'partialIssued' && o.parcels.every(function (p) { return p.receivedAt; }))) next.push('Принят в пункте выдачи Globfinex');
+      next.push(st === 'partialIssued' ? 'Выданы остальные посылки' : 'Выдан клиенту');
       if (['created', 'transit'].indexOf(st) >= 0) next.unshift('Прибыл на склад в Ашхабаде');
     }
     return { items: items, next: next };
@@ -196,13 +203,14 @@ var GLF = (function () {
   }
 
   /* Документ выдачи (чек / счёт) */
-  function receiptHtml(orders, cl, docNo, at) {
+  function receiptHtml(orders, cl, docNo, at, items) {
     var due = {}, paid = {}, rows = '';
     orders.forEach(function (o) {
-      var s = sumParcels(o), t = totals(o);
+      var tracks = items && items[o.code], ps = tracks ? o.parcels.filter(function (p) { return tracks.indexOf(p.track) >= 0; }) : o.parcels;
+      var s = sumParcels({ parcels: ps }), t = totals(o), part = ps.length < o.parcels.length;
       Object.keys(t.due).forEach(function (k) { due[k] = (due[k] || 0) + t.due[k]; });
       Object.keys(t.paid).forEach(function (k) { paid[k] = (paid[k] || 0) + t.paid[k]; });
-      rows += '<tr><td>' + esc(o.code) + '</td><td>' + esc(o.description) + '<div style="color:#666">посылок: ' + o.parcels.length + '</div></td><td>' + s.places + '</td><td>' + money(s.weight) + '</td><td>' + money(s.volume) + '</td><td>' + (o.delivery && o.delivery.amount ? money(o.delivery.amount) + ' ' + o.delivery.currency : '—') + '</td><td>' + (o.buyout && o.buyout.enabled ? money(o.buyout.amount) + ' ' + o.buyout.currency : '—') + '</td></tr>';
+      rows += '<tr><td>' + esc(o.code) + '</td><td>' + esc(o.description) + '<div style="color:#666">' + (part ? 'выдано посылок: ' + ps.length + ' из ' + o.parcels.length + ' (частичная выдача)' : 'посылок: ' + o.parcels.length) + '<br>' + ps.map(function (p) { return esc(p.track); }).join(', ') + '</div></td><td>' + s.places + '</td><td>' + money(s.weight) + '</td><td>' + money(s.volume) + '</td><td>' + (o.delivery && o.delivery.amount ? money(o.delivery.amount) + ' ' + o.delivery.currency : '—') + '</td><td>' + (o.buyout && o.buyout.enabled ? money(o.buyout.amount) + ' ' + o.buyout.currency : '—') + '</td></tr>';
     });
     var rest = {}, ok = true;
     Object.keys(due).forEach(function (k) { var r = due[k] - (paid[k] || 0); if (r > 0.004) { rest[k] = r; ok = false; } });
@@ -218,6 +226,24 @@ var GLF = (function () {
       '</div>';
   }
 
+  /* Выдача посылок одним документом: items = { кодЗаказа: [трек, ...] } */
+  function issueParcels(cid, items) {
+    var db = load(), now = new Date().toISOString(), seq = (db.issues || []).length + 1, s = String(seq); while (s.length < 4) s = '0' + s;
+    var doc = { no: 'R-' + now.slice(2, 10).replace(/-/g, '') + '-' + s, at: now, clientId: cid, items: items };
+    Object.keys(items).forEach(function (code) {
+      var o = order(code); o.parcels.forEach(function (p) { if (items[code].indexOf(p.track) >= 0) p.issuedAt = now; });
+      if (o.parcels.every(function (p) { return p.issuedAt; })) o.issuedAt = now;
+    });
+    if (!db.issues) db.issues = []; db.issues.push(doc); save(); return doc;
+  }
+  function issuesOf(code) {
+    var o = order(code); if (!o) return [];
+    var list = (load().issues || []).filter(function (d) { return d.items[code]; });
+    if (!list.length && o.issuedAt) list = [{ no: code.replace('GLF', 'R-'), at: o.issuedAt, clientId: o.clientId, items: (function () { var m = {}; m[code] = o.parcels.map(function (p) { return p.track; }); return m; })() }];
+    return list;
+  }
+  function issueDocHtml(doc) { return receiptHtml(Object.keys(doc.items).map(order), client(doc.clientId), doc.no, doc.at, doc.items); }
+
   function toast(msg) { var t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2600); }
   function modal(html, wide) {
     var bg = document.createElement('div'); bg.className = 'modal-bg';
@@ -229,5 +255,5 @@ var GLF = (function () {
   }
   function beep(ok) { try { var C = window.AudioContext || window.webkitAudioContext; var ac = new C(); var o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = ok ? 1250 : 320; g.gain.value = 0.08; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + (ok ? 0.12 : 0.35)); } catch (e) {} }
 
-  return { load: load, reload: reload, save: save, reset: reset, REGIONS: REGIONS, esc: esc, fdate: fdate, money: money, moneyMap: moneyMap, normPhone: normPhone, phoneOk: phoneOk, fmtPhone: fmtPhone, regionName: regionName, client: client, clientByCode: clientByCode, order: order, ordersOf: ordersOf, findByAnyCode: findByAnyCode, nextOrderCode: nextOrderCode, newClientCode: newClientCode, trackEvents: trackEvents, status: status, totals: totals, payStatus: payStatus, timelineHtml: timelineHtml, sumParcels: sumParcels, barcodeSvg: barcodeSvg, qrSvg: qrSvg, receiptHtml: receiptHtml, toast: toast, modal: modal, beep: beep, chatOf: chatOf, sendClient: sendClient, sendOp: sendOp, chatHtml: chatHtml };
+  return { load: load, reload: reload, save: save, reset: reset, REGIONS: REGIONS, esc: esc, fdate: fdate, money: money, moneyMap: moneyMap, normPhone: normPhone, phoneOk: phoneOk, fmtPhone: fmtPhone, regionName: regionName, client: client, clientByCode: clientByCode, order: order, ordersOf: ordersOf, findByAnyCode: findByAnyCode, nextOrderCode: nextOrderCode, newClientCode: newClientCode, trackEvents: trackEvents, status: status, totals: totals, payStatus: payStatus, timelineHtml: timelineHtml, sumParcels: sumParcels, barcodeSvg: barcodeSvg, qrSvg: qrSvg, receiptHtml: receiptHtml, parcelIssued: parcelIssued, readyParcels: readyParcels, issueParcels: issueParcels, issuesOf: issuesOf, issueDocHtml: issueDocHtml, toast: toast, modal: modal, beep: beep, chatOf: chatOf, sendClient: sendClient, sendOp: sendOp, chatHtml: chatHtml };
 })();
