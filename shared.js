@@ -53,13 +53,45 @@ var GLF = (function () {
       { id: 'p3', title: 'Органайзеры для кухни', description: 'Набор из 6 контейнеров. Под заказ.', price: 120, currency: 'TMT', image: '', video: '' }
     ];
     var requests = [{ id: 'r1', phone: '+99364987654', login: 'dovlet', newPass: 'dovlet2026', at: ago(0, 9), status: 'new' }];
-    return { v: 2, clients: clients, tracker: tracker, orders: orders, products: products, requests: requests, currencies: ['TMT', 'USD', 'CNY'], warehouse: { name: 'Склад Иу (Китай)', address: '[АДРЕС СКЛАДА НА КИТАЙСКОМ]', phone: '[ТЕЛЕФОН СКЛАДА]' } };
+    return { v: 2, clients: clients, tracker: tracker, orders: orders, products: products, requests: requests, chats: seedChats(), currencies: ['TMT', 'USD', 'CNY'], warehouse: { name: 'Склад Иу (Китай)', address: '[АДРЕС СКЛАДА НА КИТАЙСКОМ]', phone: '[ТЕЛЕФОН СКЛАДА]' } };
+  }
+  function seedChats() {
+    var m = function (d, h, from, text) { var x = new Date(Date.now() - d * 864e5); x.setHours(h, 0, 0, 0); return { at: x.toISOString(), from: from, text: text }; };
+    return {
+      c1: { unreadOp: 1, unreadClient: 0, msgs: [m(1, 10, 'client', 'Здравствуйте! Когда придёт заказ GLFAG0482-0007?'), m(1, 10, 'bot', 'Заказ GLFAG0482-0007 — в пути: одна посылка уже на складе в Ашхабаде, вторая прошла отправку из Китая. Как только обе будут в пункте выдачи, пришлём уведомление.'), m(0, 9, 'client', 'Спасибо. А можно забрать первую посылку отдельно?')] },
+      c3: { unreadOp: 0, unreadClient: 1, msgs: [m(2, 15, 'client', 'Сколько я должен за инструменты?'), m(2, 15, 'bot', 'По заказу GLFLB5520-0002 остаток к оплате: 300 TMT.'), m(2, 16, 'op', 'Довлет, оплату можно внести в пункте выдачи в любой рабочий день. Ждём вас!')] }
+    };
   }
 
   function load() {
     if (mem) return mem;
-    try { var s = localStorage.getItem(KEY); if (s) { mem = JSON.parse(s); return mem; } } catch (e) {}
+    try { var s = localStorage.getItem(KEY); if (s) { mem = JSON.parse(s); if (!mem.chats) { mem.chats = seedChats(); save(); } return mem; } } catch (e) {}
     mem = seed(); save(); return mem;
+  }
+
+  /* ---------- Чат: автоответчик (демо вместо ИИ) и операторы ---------- */
+  function chatOf(cid) { var db = load(); if (!db.chats[cid]) db.chats[cid] = { unreadOp: 0, unreadClient: 0, msgs: [] }; return db.chats[cid]; }
+  function botReply(cid, text) {
+    var t = String(text).toLowerCase(), c = client(cid), list = ordersOf(cid).filter(function (o) { return !o.issuedAt; });
+    if (/склад|адрес/.test(t)) { var w = load().warehouse; return 'Адрес склада в Китае: ' + w.address + ', получатель: ' + c.code + ' ' + c.name + ', тел. ' + w.phone + '. Полный адрес с кнопкой копирования — в разделе «Склад».'; }
+    if (/оплат|долг|сколько|стоим|цена/.test(t)) {
+      var debts = ordersOf(cid).filter(function (o) { return !totals(o).isPaid; });
+      if (!debts.length) return 'По вашим заказам задолженности нет.';
+      return 'Остаток к оплате: ' + debts.map(function (o) { return o.code + ' — ' + moneyMap(totals(o).rest); }).join('; ') + '.';
+    }
+    if (/груз|заказ|статус|где|когда|посылк|трек/.test(t)) {
+      if (!list.length) return 'Сейчас у вас нет активных заказов.';
+      return 'Ваши активные заказы: ' + list.map(function (o) { return o.code + ' — ' + status(o).text.toLowerCase(); }).join('; ') + '. Подробности — в разделе «Мои грузы».';
+    }
+    if (/оператор|человек|сотрудник|менеджер/.test(t)) return 'Передал разговор оператору. Он ответит здесь в рабочее время.';
+    return 'Спасибо за сообщение! Я передал его оператору — он ответит здесь. Я могу сразу подсказать статус заказа, адрес склада или сумму к оплате.';
+  }
+  function sendClient(cid, text) { var ch = chatOf(cid), now = new Date().toISOString(); ch.msgs.push({ at: now, from: 'client', text: text }); ch.msgs.push({ at: now, from: 'bot', text: botReply(cid, text) }); ch.unreadOp++; save(); }
+  function sendOp(cid, text) { var ch = chatOf(cid); ch.msgs.push({ at: new Date().toISOString(), from: 'op', text: text }); ch.unreadClient++; ch.unreadOp = 0; save(); }
+  function chatHtml(msgs, viewer) {
+    if (!msgs.length) return '<div class="muted" style="text-align:center;padding:20px">Сообщений пока нет. Задайте вопрос — помощник ответит сразу.</div>';
+    var who = { client: viewer === 'client' ? 'Вы' : 'Клиент', bot: 'Помощник (автоответ)', op: viewer === 'client' ? 'Оператор Globfinex' : 'Оператор' };
+    return msgs.map(function (m) { var mine = (viewer === 'client' && m.from === 'client') || (viewer === 'op' && m.from !== 'client'); return '<div class="bub ' + (mine ? 'me' : '') + (m.from === 'bot' ? ' bot' : '') + '"><div class="who">' + esc(who[m.from]) + ' · ' + fdate(m.at, true) + '</div>' + esc(m.text) + '</div>'; }).join('');
   }
   function reload() { mem = null; return load(); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) {} }
@@ -197,5 +229,5 @@ var GLF = (function () {
   }
   function beep(ok) { try { var C = window.AudioContext || window.webkitAudioContext; var ac = new C(); var o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = ok ? 1250 : 320; g.gain.value = 0.08; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + (ok ? 0.12 : 0.35)); } catch (e) {} }
 
-  return { load: load, reload: reload, save: save, reset: reset, REGIONS: REGIONS, esc: esc, fdate: fdate, money: money, moneyMap: moneyMap, normPhone: normPhone, phoneOk: phoneOk, fmtPhone: fmtPhone, regionName: regionName, client: client, clientByCode: clientByCode, order: order, ordersOf: ordersOf, findByAnyCode: findByAnyCode, nextOrderCode: nextOrderCode, newClientCode: newClientCode, trackEvents: trackEvents, status: status, totals: totals, payStatus: payStatus, timelineHtml: timelineHtml, sumParcels: sumParcels, barcodeSvg: barcodeSvg, qrSvg: qrSvg, receiptHtml: receiptHtml, toast: toast, modal: modal, beep: beep };
+  return { load: load, reload: reload, save: save, reset: reset, REGIONS: REGIONS, esc: esc, fdate: fdate, money: money, moneyMap: moneyMap, normPhone: normPhone, phoneOk: phoneOk, fmtPhone: fmtPhone, regionName: regionName, client: client, clientByCode: clientByCode, order: order, ordersOf: ordersOf, findByAnyCode: findByAnyCode, nextOrderCode: nextOrderCode, newClientCode: newClientCode, trackEvents: trackEvents, status: status, totals: totals, payStatus: payStatus, timelineHtml: timelineHtml, sumParcels: sumParcels, barcodeSvg: barcodeSvg, qrSvg: qrSvg, receiptHtml: receiptHtml, toast: toast, modal: modal, beep: beep, chatOf: chatOf, sendClient: sendClient, sendOp: sendOp, chatHtml: chatHtml };
 })();
