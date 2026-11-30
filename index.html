@@ -6,200 +6,232 @@
 <title>Globfinex — доставка из Китая в Туркменистан (демо)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="shared.js"></script>
 <style>
-:root{--blue:#1A2B6D;--navy:#0F1440;--bg:#F7F2EA;--card:#FFFDF9;--line:#E7DFD2;--ink:#1B2333;--muted:#5E6675;--tint:#E8EAF4}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);font-family:Manrope,system-ui,sans-serif;color:var(--ink)}
-button,input,select{font:inherit}button{cursor:pointer}
-.wrap{max-width:1240px;margin:0 auto;padding:0 24px}
+.wrap{max-width:1200px;margin:0 auto;padding:0 20px}
 header{background:var(--card);border-bottom:1px solid var(--line)}
-.bar{display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:14px 0}
-.logo{display:flex;align-items:center;gap:10px;margin-right:12px}
-.mark{width:38px;height:38px;border-radius:10px;background:var(--blue);color:var(--card);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:12px 0}
+.logo{display:flex;align-items:center;gap:10px;margin-right:10px;cursor:pointer;background:none;border:0;padding:0}
 .brand{font-weight:800;font-size:20px;color:var(--blue)}
 nav{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 auto}
-.tab{border:0;border-radius:10px;padding:10px 14px;font-size:14px;font-weight:700;background:transparent;color:#3E4656}
+.tab{border:0;border-radius:10px;padding:10px 13px;font-size:14px;font-weight:700;background:transparent;color:var(--gray)}
 .tab.on{background:var(--tint);color:var(--blue)}
-.lang{display:flex;border:1px solid var(--line);border-radius:999px;padding:3px}
-.lang button{border:0;border-radius:999px;padding:5px 10px;font-size:12px;font-weight:700;background:transparent;color:#3E4656}
-.lang button.on{background:var(--blue);color:var(--card)}
-.user{display:flex;align-items:center;gap:8px;background:var(--tint);border-radius:999px;padding:6px 12px 6px 6px}
-.ava{width:30px;height:30px;border-radius:50%;background:var(--blue);color:var(--card);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
-main{padding:32px 0 110px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px}
-.hero{background:var(--blue);color:var(--card);border-radius:20px;padding:40px;display:flex;flex-direction:column;gap:18px}
-.eyebrow{font-size:13px;font-weight:600;opacity:.85;letter-spacing:.5px;text-transform:uppercase}
-h1{margin:0 0 20px;font-size:32px;font-weight:800}
-.hero h1{margin:0;font-size:40px;line-height:1.15;max-width:640px}
-.search{display:flex;flex-wrap:wrap;gap:10px;max-width:680px}
-.search input{flex:1 1 280px;min-width:0;height:52px;border:0;border-radius:12px;padding:0 18px;font-size:16px;background:var(--card);color:var(--ink)}
-.search button{height:52px;padding:0 28px;border:0;border-radius:12px;background:var(--bg);color:var(--navy);font-weight:800;font-size:16px}
-.row{display:flex;flex-wrap:wrap;gap:24px;margin-top:24px}
-.grow{flex:999 1 520px;min-width:0}.side{flex:1 1 300px}
-.muted{color:var(--muted);font-size:13px}
-.badge{border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700;white-space:nowrap}
-.ok{background:#E6F2EB;color:#1F6B45}.way{background:#FBEBD3;color:#8A4B00}.wait{background:#ECE7DE;color:#3E4656}
-.note{margin-top:16px;padding:14px 16px;background:var(--bg);border-radius:12px;font-size:15px;font-weight:600}
-.facts{margin-top:20px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.facts b{display:block}
-.ghost{margin-top:22px;height:46px;padding:0 20px;border:1.5px solid var(--blue);background:transparent;color:var(--blue);border-radius:12px;font-weight:700}
-.btn{height:48px;padding:0 24px;border:0;border-radius:12px;background:var(--blue);color:var(--card);font-weight:700}
-ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:16px}
-li{display:flex;gap:12px}
-.dot{width:12px;height:12px;border-radius:50%;background:var(--blue);margin-top:4px;flex:none}
-.dot.off{background:none;border:2px solid #C9BFAE}
-li .off-t{color:var(--muted)}
-.ship{display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:18px 22px;margin-bottom:12px}
-.addr{background:var(--bg);border-radius:12px;padding:16px;font-size:15px;line-height:1.6;white-space:pre-line}
-.calc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.calc label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}
-.calc .full{grid-column:span 2}
-.calc input,.calc select{height:46px;border:1px solid var(--line);border-radius:10px;padding:0 14px;font-size:16px;background:var(--card)}
-.result{background:var(--blue);color:var(--card);border-radius:16px;padding:28px;display:flex;flex-direction:column;gap:10px}
-.result .k{font-size:13px;opacity:.85}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:20px}
+.chip{display:flex;align-items:center;gap:8px;background:var(--tint);border-radius:999px;padding:5px 12px 5px 5px;font-size:13px;font-weight:700;color:var(--navy);border:0}
+.ava{width:28px;height:28px;border-radius:50%;background:var(--blue);color:var(--card);display:flex;align-items:center;justify-content:center;font-size:12px}
+main{padding:28px 0 110px}
+.hero{background:var(--blue);color:var(--card);border-radius:20px;padding:34px;display:flex;flex-direction:column;gap:16px;margin-bottom:24px}
+.hero h1{margin:0;font-size:34px;line-height:1.15;max-width:720px}
+.hero .in{height:52px;border:0;font-size:16px}
+.auth{max-width:520px;margin:0 auto}
+.ord{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:16px 20px;margin-bottom:10px;cursor:pointer;width:100%;text-align:left}
+.ord:hover{border-color:#CFC4B2}
+.shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
 .prod{padding:0;overflow:hidden}
 .media{height:180px;background:#EDE5D8;display:flex;align-items:center;justify-content:center;color:#6B6355;font-size:13px;font-weight:600}
-.prod div.t{padding:16px;display:flex;flex-direction:column;gap:6px}
-.chat{position:fixed;right:24px;bottom:24px;display:flex;flex-direction:column;align-items:flex-end;gap:12px}
-.panel{width:340px;max-width:calc(100vw - 48px);background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 32px rgba(27,35,51,.14);overflow:hidden}
-.panel .h{background:var(--blue);color:var(--card);padding:14px 18px;font-weight:700}
-.panel .b{padding:16px;display:flex;flex-direction:column;gap:10px;font-size:14px}
-.msg{background:var(--bg);border-radius:12px 12px 12px 4px;padding:10px 12px}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chips button{border:1px solid var(--blue);color:var(--blue);background:transparent;border-radius:999px;padding:6px 12px;font-size:13px}
-.fab{width:60px;height:60px;border-radius:50%;border:0;background:var(--blue);color:var(--card);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(26,43,109,.35)}
-.sr{position:absolute;left:-9999px}
-.demo{background:var(--navy);color:var(--card);text-align:center;font-size:12px;padding:6px}
-.demo a{color:#C9D2F2}
-[hidden]{display:none!important}
-@media (max-width:640px){.hero{padding:26px}.hero h1{font-size:28px}.facts{grid-template-columns:repeat(2,1fr)}.calc{grid-template-columns:1fr}.calc .full{grid-column:auto}}
+.media img{width:100%;height:100%;object-fit:cover}
+.err{color:var(--bad);font-size:13px;font-weight:600}
+.addr{background:var(--bg);border-radius:12px;padding:16px;line-height:1.6;white-space:pre-line}
+.result{background:var(--blue);color:var(--card);border-radius:16px;padding:26px;display:flex;flex-direction:column;gap:8px}
+.fab{position:fixed;right:22px;bottom:22px;width:58px;height:58px;border-radius:50%;border:0;background:var(--blue);color:var(--card);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(26,43,109,.35)}
+.panel{position:fixed;right:22px;bottom:92px;width:330px;max-width:calc(100vw - 44px);background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 32px rgba(27,35,51,.16);overflow:hidden}
+.panel .h{background:var(--blue);color:var(--card);padding:13px 16px;font-weight:700}
+.msg{background:var(--bg);border-radius:12px 12px 12px 4px;padding:10px 12px;font-size:14px}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.kv b{display:block}
 </style>
 </head>
 <body>
-<div class="demo">Демо-макет · данные тестовые · <a href="admin.html">открыть админ-панель</a></div>
-<header><div class="wrap bar">
-<div class="logo"><div class="mark">G</div><div class="brand">Globfinex</div></div>
-<nav aria-label="Разделы">
-<button class="tab on" data-tab="track">Трекинг</button>
-<button class="tab" data-tab="my">Мои грузы</button>
-<button class="tab" data-tab="wh">Склад</button>
-<button class="tab" data-tab="calc">Калькулятор</button>
-<button class="tab" data-tab="shop">Витрина</button>
-</nav>
-<div style="display:flex;align-items:center;gap:10px">
-<div class="lang" role="group" aria-label="Язык"><button class="on">RU</button><button>TK</button></div>
-<div class="user"><div class="ava">АМ</div><b style="font-size:13px;color:var(--navy)">GLFAG0482</b></div>
-</div>
-</div></header>
-
-<main class="wrap">
-<section data-view="track">
-<div class="hero">
-<div class="eyebrow">Китай → Туркменистан · автодорога</div>
-<h1>Где ваш груз? Введите трек-номер</h1>
-<form class="search" id="search"><label class="sr" for="code">Трек-номер</label>
-<input id="code" value="435356005753745" placeholder="Например, 435356005753745"><button type="submit">Найти</button></form>
-</div>
-<div class="row" id="result">
-<div class="card grow">
-<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center">
-<div><div class="muted">Трек-номер</div><div style="font-size:22px;font-weight:800" id="codeOut">435356005753745</div></div>
-<span class="badge ok">Прибыл в Ашхабад</span>
-</div>
-<div class="note">Груз прибыл в Ашхабад, готов к выдаче</div>
-<div class="facts">
-<div><div class="muted">Отправлен</div><b>18.09.2026</b></div>
-<div><div class="muted">Вес</div><b>2,54 кг</b></div>
-<div><div class="muted">Мест</div><b>1</b></div>
-<div><div class="muted">Объём</div><b>0,01 м³</b></div>
-</div>
-<button class="ghost" type="button">+ Добавить в «Мои грузы»</button>
-</div>
-<div class="card side">
-<h2 style="margin:0 0 18px;font-size:18px">Путь груза</h2>
-<ol>
-<li><span class="dot"></span><div><b>Принят на склад в Китае</b><div class="muted">данные подрядчика</div></div></li>
-<li><span class="dot"></span><div><b>Отправлен в Туркменистан</b><div class="muted">18.09.2026 · данные подрядчика</div></div></li>
-<li><span class="dot"></span><div><b>Прибыл в Ашхабад</b><div class="muted">данные подрядчика</div></div></li>
-<li><span class="dot off"></span><div><b class="off-t">Принят в офисе Globfinex</b></div></li>
-<li><span class="dot off"></span><div><b class="off-t">Доставлено клиенту</b></div></li>
-</ol>
-</div>
-</div>
-</section>
-
-<section data-view="my" hidden>
-<h1>Мои грузы</h1>
-<div class="card ship"><div style="flex:1 1 240px"><b style="font-size:17px">Кроссовки</b><div class="muted">435356005753745</div></div><div style="flex:2 1 280px;font-size:14px">Груз прибыл в Ашхабад, готов к выдаче</div><span class="badge ok">Прибыл</span></div>
-<div class="card ship"><div style="flex:1 1 240px"><b style="font-size:17px">Чехлы для телефона</b><div class="muted">YT0726016445112</div></div><div style="flex:2 1 280px;font-size:14px">Отправлен из Китая в Туркменистан</div><span class="badge way">В пути</span></div>
-<div class="card ship"><div style="flex:1 1 240px"><b style="font-size:17px">Лампа</b><div class="muted">SF1489002375</div></div><div style="flex:2 1 280px;font-size:14px">Ещё не поступил в систему</div><span class="badge wait">Ожидается</span></div>
-</section>
-
-<section data-view="wh" hidden>
-<h1 style="margin-bottom:8px">Склад в Китае</h1>
-<p class="muted" style="font-size:16px;max-width:640px;margin:0 0 20px">Скопируйте адрес и вставьте его в магазине при оформлении заказа. Ваш код клиента уже в адресе — так склад узнает вашу посылку.</p>
-<div class="card" style="max-width:760px;display:flex;flex-direction:column;gap:14px">
-<b style="font-size:18px">Склад Гуанчжоу</b>
-<div class="addr" id="addr">[АДРЕС СКЛАДА НА КИТАЙСКОМ]
-收件人: GLFAG0482
-电话: [ТЕЛЕФОН СКЛАДА]</div>
-<button class="btn" id="copy" type="button" style="align-self:flex-start">Скопировать адрес</button>
-</div>
-</section>
-
-<section data-view="calc" hidden>
-<h1>Калькулятор стоимости</h1>
-<div class="row" style="margin-top:0">
-<form class="card calc grow" onsubmit="return false">
-<label class="full">Вес, кг<input id="w" value="12" inputmode="decimal"></label>
-<label>Длина, см<input id="l" value="50" inputmode="decimal"></label>
-<label>Ширина, см<input id="wd" value="40" inputmode="decimal"></label>
-<label>Высота, см<input id="h" value="30" inputmode="decimal"></label>
-<label>Категория<select><option>Одежда и обувь</option><option>Электроника</option><option>Товары для дома</option></select></label>
-</form>
-<div class="result side">
-<div class="k">Объём</div><div style="font-size:28px;font-weight:800"><span id="vol">0,060</span> м³</div>
-<div class="k">Плотность</div><div style="font-size:20px;font-weight:700"><span id="den">200</span> кг/м³</div>
-<div class="k" style="margin-top:8px;padding-top:14px;border-top:1px solid rgba(255,253,249,.3)">Стоимость доставки</div>
-<div style="font-size:24px;font-weight:800">[ПО ТАРИФУ GLOBFINEX]</div>
-</div>
-</div>
-</section>
-
-<section data-view="shop" hidden>
-<h1>Витрина</h1>
-<div class="grid">
-<article class="card prod"><div class="media">Фото / видео</div><div class="t"><b>[Название товара]</b><div class="muted">[Короткое описание]</div><b style="color:var(--blue)">[ЦЕНА]</b></div></article>
-<article class="card prod"><div class="media">Фото / видео</div><div class="t"><b>[Название товара]</b><div class="muted">[Короткое описание]</div><b style="color:var(--blue)">[ЦЕНА]</b></div></article>
-<article class="card prod"><div class="media">Фото / видео</div><div class="t"><b>[Название товара]</b><div class="muted">[Короткое описание]</div><b style="color:var(--blue)">[ЦЕНА]</b></div></article>
-<article class="card prod"><div class="media">Фото / видео</div><div class="t"><b>[Название товара]</b><div class="muted">[Короткое описание]</div><b style="color:var(--blue)">[ЦЕНА]</b></div></article>
-</div>
-</section>
-</main>
-
-<div class="chat">
-<div class="panel" id="panel" hidden>
-<div class="h">Помощник Globfinex</div>
-<div class="b"><div class="msg">Здравствуйте! Я подскажу статус груза, адрес склада или стоимость доставки.</div>
-<div class="chips"><button type="button">Где мой груз?</button><button type="button">Адрес склада</button><button type="button">Позвать оператора</button></div></div>
-</div>
+<div class="demo">Демо-версия · данные тестовые и хранятся только в этом браузере · <a href="admin.html">Админ-панель</a> · <button type="button" id="resetDemo">Сбросить демо-данные</button></div>
+<header><div class="wrap bar" id="hdr"></div></header>
+<main class="wrap" id="app"></main>
+<div id="chatBox" hidden>
+<div class="panel" id="panel" hidden><div class="h">Помощник Globfinex</div><div style="padding:14px;display:flex;flex-direction:column;gap:10px"><div class="msg">Здравствуйте! Я подскажу статус заказа, адрес склада или стоимость доставки. В рабочей версии здесь будет ИИ-помощник и оператор.</div><div class="row"><button class="btn sm ghost" type="button" data-go="my">Мои заказы</button><button class="btn sm ghost" type="button" data-go="wh">Адрес склада</button></div></div></div>
 <button class="fab" id="fab" type="button" aria-label="Открыть чат"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></button>
 </div>
-
 <script>
-const $ = (s) => document.querySelector(s);
-document.querySelectorAll('.tab').forEach((b) => b.onclick = () => {
-  document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === b));
-  document.querySelectorAll('[data-view]').forEach((v) => v.hidden = v.dataset.view !== b.dataset.tab);
-});
-document.querySelectorAll('.lang button').forEach((b) => b.onclick = () => document.querySelectorAll('.lang button').forEach((x) => x.classList.toggle('on', x === b)));
-$('#search').onsubmit = (e) => { e.preventDefault(); $('#codeOut').textContent = $('#code').value || '—'; $('#result').hidden = false; };
-$('#copy').onclick = () => { try { navigator.clipboard.writeText($('#addr').textContent); } catch (e) {} $('#copy').textContent = 'Скопировано ✓'; };
-$('#fab').onclick = () => { $('#panel').hidden = !$('#panel').hidden; };
-const num = (v) => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? 0 : n; };
-const calc = () => { const v = num($('#l').value) * num($('#wd').value) * num($('#h').value) / 1e6; $('#vol').textContent = v.toFixed(3).replace('.', ','); $('#den').textContent = v > 0 ? Math.round(num($('#w').value) / v) : '—'; };
-['#w', '#l', '#wd', '#h'].forEach((s) => $(s).oninput = calc); calc();
+var E = GLF.esc, view = 'shop', SKEY = 'glf_session_v2';
+function me() { var id = null; try { id = localStorage.getItem(SKEY); } catch (e) {} return id ? GLF.client(id) : null; }
+function setMe(id) { try { if (id) localStorage.setItem(SKEY, id); else localStorage.removeItem(SKEY); } catch (e) {} }
+function go(v) { view = v; render(); window.scrollTo(0, 0); }
+var $ = function (s, r) { return (r || document).querySelector(s); };
+
+function header() {
+  var u = me(), tabs = u ? [['my', 'Мои грузы'], ['track', 'Трекинг'], ['wh', 'Склад'], ['calc', 'Калькулятор'], ['shop', 'Витрина']] : [['shop', 'Витрина']];
+  var h = '<button class="logo" type="button" data-go="' + (u ? 'my' : 'shop') + '"><span class="mark">G</span><span class="brand">Globfinex</span></button><nav aria-label="Разделы">';
+  tabs.forEach(function (t) { h += '<button class="tab' + (view === t[0] ? ' on' : '') + '" type="button" data-go="' + t[0] + '">' + t[1] + '</button>'; });
+  h += '</nav><div class="row">';
+  if (u) h += '<button class="chip" type="button" data-go="profile"><span class="ava">' + E(u.name.split(' ').map(function (w) { return w[0]; }).join('').slice(0, 2)) + '</span>' + E(u.code) + '</button><button class="btn sm light" type="button" id="logout">Выйти</button>';
+  else h += '<button class="btn sm ghost" type="button" data-go="login">Войти</button><button class="btn sm" type="button" data-go="register">Регистрация</button>';
+  $('#hdr').innerHTML = h + '</div>';
+  $('#chatBox').hidden = !u;
+}
+
+function render() {
+  var u = me();
+  if (!u && ['shop', 'login', 'register', 'restore'].indexOf(view) < 0) view = 'login';
+  if (u && ['login', 'register', 'restore'].indexOf(view) >= 0) view = 'my';
+  header();
+  var fn = { shop: vShop, login: vLogin, register: vRegister, restore: vRestore, my: vMy, track: vTrack, wh: vWh, calc: vCalc, profile: vProfile }[view];
+  $('#app').innerHTML = '';
+  fn(u);
+}
+
+function vShop() {
+  var db = GLF.load(), h = '<h1>Витрина</h1><p class="muted" style="font-size:15px;margin:-10px 0 20px">Товары под заказ из Китая с доставкой в Туркменистан.</p><div class="shop">';
+  if (!db.products.length) h += '<div class="card muted">Товаров пока нет.</div>';
+  db.products.forEach(function (p) {
+    h += '<article class="card prod"><div class="media">' + (p.image ? '<img src="' + E(p.image) + '" alt="' + E(p.title) + '">' : 'Фото товара') + '</div><div style="padding:16px;display:flex;flex-direction:column;gap:6px"><b>' + E(p.title) + '</b><div class="muted">' + E(p.description) + '</div><b style="color:var(--blue);margin-top:4px">' + GLF.money(p.price) + ' ' + E(p.currency) + '</b>' + (p.video ? '<a href="' + E(p.video) + '" target="_blank" rel="noopener">Смотреть видео</a>' : '') + '</div></article>';
+  });
+  $('#app').innerHTML = h + '</div>';
+}
+
+function vLogin() {
+  $('#app').innerHTML = '<div class="auth card"><h1>Вход</h1><form id="f" class="grid2"><label class="f full">Логин<input class="in" name="login" autocomplete="username" required></label><label class="f full">Пароль<input class="in" type="password" name="pass" autocomplete="current-password" required></label><div class="err full" id="err"></div><button class="btn full" type="submit">Войти</button></form>' +
+    '<div class="row" style="margin-top:14px;justify-content:space-between"><button class="btn sm light" type="button" data-go="restore">Восстановить доступ</button><button class="btn sm ghost" type="button" data-go="register">Регистрация</button></div>' +
+    '<p class="muted" style="margin-top:18px">Тестовые клиенты: <b>mergen</b>, <b>ogul</b>, <b>dovlet</b>, <b>aina</b>, <b>serdar</b> — пароль <b>123456</b></p></div>';
+  $('#f').onsubmit = function (e) {
+    e.preventDefault(); var l = this.login.value.trim().toLowerCase(), p = this.pass.value;
+    var c = GLF.load().clients.filter(function (x) { return x.login === l && x.pass === p; })[0];
+    if (!c) { $('#err').textContent = 'Неверный логин или пароль'; return; }
+    setMe(c.id); go('my');
+  };
+}
+
+function regionOptions(sel) { return GLF.REGIONS.map(function (r) { return '<option value="' + r[0] + '"' + (r[0] === sel ? ' selected' : '') + '>' + r[1] + ' (' + r[0] + ')</option>'; }).join(''); }
+
+function vRegister() {
+  $('#app').innerHTML = '<div class="auth card" style="max-width:640px"><h1>Регистрация</h1><form id="f" class="grid2" novalidate>' +
+    '<label class="f full">ФИО<input class="in" name="name" required></label>' +
+    '<label class="f">Телефон<div class="row" style="gap:0;flex-wrap:nowrap"><span class="in" style="width:auto;display:flex;align-items:center;border-radius:10px 0 0 10px;background:var(--bg)">+993</span><input class="in" name="phone" inputmode="numeric" placeholder="65 12 34 56" style="border-radius:0 10px 10px 0;border-left:0"></div></label>' +
+    '<label class="f">Email<input class="in" type="email" name="email"></label>' +
+    '<label class="f">Велаят<select class="in" name="region">' + regionOptions('AG') + '</select></label>' +
+    '<label class="f">Город (адрес — по желанию)<input class="in" name="city"></label>' +
+    '<label class="f">Логин<input class="in" name="login" autocomplete="username"></label>' +
+    '<label class="f">Пароль (не менее 6 символов)<input class="in" type="password" name="pass" autocomplete="new-password"></label>' +
+    '<div class="err full" id="err"></div><button class="btn full" type="submit">Зарегистрироваться</button></form></div>';
+  $('#f').onsubmit = function (e) {
+    e.preventDefault(); var f = this, db = GLF.load(), err = function (m) { $('#err').textContent = m; };
+    var phone = GLF.normPhone(f.phone.value), login = f.login.value.trim().toLowerCase();
+    if (f.name.value.trim().length < 3) return err('Укажите имя и фамилию');
+    if (!GLF.phoneOk(phone)) return err('Неверный номер: нужно 8 цифр, код оператора 61–65, 71 или 72');
+    if (db.clients.some(function (c) { return c.phone === phone; })) return err('Этот номер уже зарегистрирован');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.value.trim())) return err('Укажите корректный email');
+    if (!f.city.value.trim()) return err('Укажите город');
+    if (!/^[a-z0-9_.-]{3,30}$/.test(login)) return err('Логин: от 3 символов, латиница, цифры, точка, дефис');
+    if (db.clients.some(function (c) { return c.login === login; })) return err('Такой логин уже занят');
+    if (f.pass.value.length < 6) return err('Пароль должен быть не короче 6 символов');
+    var c = { id: 'c' + Date.now(), code: GLF.newClientCode(f.region.value), name: f.name.value.trim(), phone: phone, email: f.email.value.trim(), region: f.region.value, city: f.city.value.trim(), login: login, pass: f.pass.value, created: new Date().toISOString() };
+    db.clients.push(c); GLF.save(); setMe(c.id); go('my');
+    GLF.modal('<h2>Добро пожаловать!</h2><p>Ваш персональный код клиента:</p><div style="font-size:28px;font-weight:800;color:var(--blue)">' + E(c.code) + '</div><p class="muted">Код уже добавлен в адрес склада — используйте его при заказах в китайских магазинах.</p>');
+  };
+}
+
+function vRestore() {
+  $('#app').innerHTML = '<div class="auth card"><h1>Восстановить доступ</h1><p class="muted" style="margin-top:-8px">Заявка уйдёт администратору. Он проверит данные, установит новый пароль и свяжется с вами по телефону или SMS.</p><form id="f" class="grid2">' +
+    '<label class="f full">Номер телефона<input class="in" name="phone" placeholder="+993 65 12 34 56" inputmode="tel"></label>' +
+    '<label class="f full">Логин<input class="in" name="login"></label>' +
+    '<label class="f full">Новый пароль<input class="in" type="password" name="pass" autocomplete="new-password"></label>' +
+    '<div class="err full" id="err"></div><button class="btn full" type="submit">Отправить заявку</button></form><button class="btn sm light" type="button" data-go="login" style="margin-top:12px">Назад ко входу</button></div>';
+  $('#f').onsubmit = function (e) {
+    e.preventDefault(); var f = this, phone = GLF.normPhone(f.phone.value);
+    if (!GLF.phoneOk(phone)) { $('#err').textContent = 'Неверный номер телефона'; return; }
+    if (!f.login.value.trim()) { $('#err').textContent = 'Укажите логин'; return; }
+    if (f.pass.value.length < 6) { $('#err').textContent = 'Новый пароль — не короче 6 символов'; return; }
+    var db = GLF.load(); db.requests.unshift({ id: 'r' + Date.now(), phone: phone, login: f.login.value.trim().toLowerCase(), newPass: f.pass.value, at: new Date().toISOString(), status: 'new' }); GLF.save();
+    $('#app').innerHTML = '<div class="auth card"><h1>Заявка отправлена</h1><p>Администратор проверит данные и свяжется с вами по телефону или SMS. После этого войдите с новым паролем.</p><button class="btn" type="button" data-go="login">Ко входу</button></div>';
+  };
+}
+
+function orderRow(o) {
+  var st = GLF.status(o), ps = GLF.payStatus(o), s = GLF.sumParcels(o);
+  return '<button class="card ord" type="button" data-order="' + E(o.code) + '"><div style="flex:1 1 220px;min-width:0"><b style="font-size:17px">' + E(o.code) + '</b><div class="muted">' + E(o.description) + ' · от ' + GLF.fdate(o.created) + '</div></div>' +
+    '<div class="muted" style="flex:1 1 160px">' + s.places + ' мест · ' + GLF.money(s.weight) + ' кг</div><div class="row" style="gap:8px"><span class="badge ' + st.cls + '">' + st.text + '</span><span class="badge ' + ps.cls + '">' + ps.text + '</span></div></button>';
+}
+
+function vMy(u) {
+  var list = GLF.ordersOf(u.id), active = list.filter(function (o) { return !o.issuedAt; }), done = list.filter(function (o) { return o.issuedAt; });
+  var h = '<div class="row" style="margin-bottom:18px"><h1 style="margin:0">Мои грузы</h1><span class="sp"></span><span class="muted">Код клиента: <b style="color:var(--ink)">' + E(u.code) + '</b></span></div>';
+  if (!list.length) h += '<div class="card"><b>Заказов пока нет.</b><p class="muted">Заказы добавляет администратор Globfinex, когда принимает вашу заявку. Используйте адрес склада с вашим кодом при покупках в Китае.</p></div>';
+  if (active.length) { h += '<h2>Активные · ' + active.length + '</h2>'; active.forEach(function (o) { h += orderRow(o); }); }
+  if (done.length) { h += '<h2 style="margin-top:22px">Выданные · ' + done.length + '</h2>'; done.forEach(function (o) { h += orderRow(o); }); }
+  $('#app').innerHTML = h;
+}
+
+function orderDetailHtml(o) {
+  var st = GLF.status(o), ps = GLF.payStatus(o), t = GLF.totals(o), s = GLF.sumParcels(o);
+  var h = '<div class="row" style="margin-bottom:6px"><h2 style="margin:0;font-size:22px">Заказ ' + E(o.code) + '</h2><span class="badge ' + st.cls + '">' + st.text + '</span><span class="badge ' + ps.cls + '">' + ps.text + '</span></div><div class="muted" style="margin-bottom:16px">' + E(o.description) + '</div>';
+  h += '<div class="kv card" style="padding:16px"><div><span class="muted">Создан</span><b>' + GLF.fdate(o.created) + '</b></div><div><span class="muted">Посылок</span><b>' + o.parcels.length + '</b></div><div><span class="muted">Мест</span><b>' + s.places + '</b></div><div><span class="muted">Вес</span><b>' + GLF.money(s.weight) + ' кг</b></div><div><span class="muted">Объём</span><b>' + GLF.money(s.volume) + ' м³</b></div>' + (o.issuedAt ? '<div><span class="muted">Выдан</span><b>' + GLF.fdate(o.issuedAt) + '</b></div>' : '') + '</div>';
+  h += '<div class="row" style="align-items:flex-start;margin-top:16px;gap:16px"><div class="card" style="flex:1 1 300px"><h2>Путь груза</h2>' + GLF.timelineHtml(o) + '</div><div class="card" style="flex:1 1 280px"><h2>Стоимость и оплата</h2>';
+  h += '<div class="kv" style="grid-template-columns:1fr auto;gap:8px"><span>Доставка</span><b>' + (o.delivery && o.delivery.amount ? GLF.money(o.delivery.amount) + ' ' + E(o.delivery.currency) : '—') + '</b>';
+  if (o.buyout && o.buyout.enabled) h += '<span>Выкуп товара<div class="muted">' + E(o.buyout.details) + '</div></span><b>' + GLF.money(o.buyout.amount) + ' ' + E(o.buyout.currency) + '</b>';
+  h += '<span style="border-top:1px solid var(--line);padding-top:8px">Итого</span><b style="border-top:1px solid var(--line);padding-top:8px">' + GLF.moneyMap(t.due) + '</b><span>Оплачено</span><b>' + GLF.moneyMap(t.paid) + '</b><span>Остаток</span><b style="color:' + (t.isPaid ? 'var(--ok)' : 'var(--bad)') + '">' + (t.isPaid ? '0' : GLF.moneyMap(t.rest)) + '</b></div>';
+  if (o.payments.length) h += '<div class="muted" style="margin-top:12px">Платежи: ' + o.payments.map(function (p) { return GLF.fdate(p.at) + ' — ' + GLF.money(p.amount) + ' ' + E(p.currency); }).join('; ') + '</div>';
+  if (o.issuedAt) h += '<button class="btn ghost" type="button" data-receipt="' + E(o.code) + '" style="margin-top:14px">Документ выдачи</button>';
+  return h + '</div></div>';
+}
+
+function openOrder(code) {
+  var u = me(), o = GLF.order(code); if (!o || !u || o.clientId !== u.id) return;
+  var m = GLF.modal(orderDetailHtml(o), true); bindCommon(m.el);
+}
+
+function openReceipt(code) {
+  var o = GLF.order(code), c = GLF.client(o.clientId);
+  var m = GLF.modal('<div class="row noprint" style="margin-bottom:12px"><h2 style="margin:0">Документ выдачи</h2><span class="sp"></span><button class="btn sm" type="button" id="pr">Печать / PDF</button></div>' + GLF.receiptHtml([o], c, o.code.replace('GLF', 'R-'), o.issuedAt), true);
+  m.el.querySelector('#pr').onclick = function () { window.print(); };
+}
+
+function vTrack(u) {
+  $('#app').innerHTML = '<div class="hero"><div class="muted" style="color:#C9D2F2;font-weight:700;letter-spacing:.5px;text-transform:uppercase">Китай → Туркменистан · автодорога</div><h1>Где ваш груз? Введите код заказа</h1><form id="f" class="row" style="max-width:680px"><label class="sr" for="code">Код заказа</label><input class="in" id="code" style="flex:1 1 260px" placeholder="Например, ' + E((GLF.ordersOf(u.id)[0] || { code: u.code + '-0001' }).code) + '"><button class="btn light" style="height:52px;padding:0 26px" type="submit">Найти</button></form></div><div id="res"></div>';
+  $('#f').onsubmit = function (e) {
+    e.preventDefault(); var r = GLF.findByAnyCode($('#code').value);
+    if (!r || r.order.clientId !== u.id) { $('#res').innerHTML = '<div class="card"><b>Заказ не найден среди ваших заказов.</b><p class="muted">Проверьте код. Он выглядит так: ' + E(u.code) + '-0001.</p></div>'; return; }
+    $('#res').innerHTML = '<div class="card">' + orderDetailHtml(r.order) + '</div>';
+  };
+}
+
+function vWh(u) {
+  var w = GLF.load().warehouse, text = w.address + '\n收件人: ' + u.code + ' ' + u.name + '\n电话: ' + w.phone;
+  $('#app').innerHTML = '<h1 style="margin-bottom:8px">Склад в Китае</h1><p class="muted" style="font-size:15px;max-width:640px;margin:0 0 20px">Скопируйте адрес и вставьте его в магазине при оформлении заказа. Ваш код клиента уже в адресе — по нему склад узнает вашу посылку.</p><div class="card" style="max-width:760px;display:flex;flex-direction:column;gap:14px"><b style="font-size:18px">' + E(w.name) + '</b><div class="addr" id="addr">' + E(text) + '</div><button class="btn" type="button" id="copy" style="align-self:flex-start">Скопировать адрес</button></div>';
+  $('#copy').onclick = function () { try { navigator.clipboard.writeText(text); } catch (e) {} this.textContent = 'Скопировано ✓'; };
+}
+
+function vCalc() {
+  $('#app').innerHTML = '<h1>Калькулятор стоимости</h1><div class="row" style="align-items:stretch;gap:20px"><form class="card grid2" style="flex:1 1 380px" onsubmit="return false"><label class="f full">Вес, кг<input class="in" id="w" value="12" inputmode="decimal"></label><label class="f">Длина, см<input class="in" id="l" value="50" inputmode="decimal"></label><label class="f">Ширина, см<input class="in" id="wd" value="40" inputmode="decimal"></label><label class="f">Высота, см<input class="in" id="h" value="30" inputmode="decimal"></label><label class="f">Категория<select class="in"><option>Одежда и обувь</option><option>Электроника</option><option>Товары для дома</option></select></label></form>' +
+    '<div class="result" style="flex:1 1 280px"><span style="opacity:.85;font-size:13px">Объём</span><b style="font-size:28px"><span id="vol"></span> м³</b><span style="opacity:.85;font-size:13px">Плотность</span><b style="font-size:20px"><span id="den"></span> кг/м³</b><span style="opacity:.85;font-size:13px;margin-top:8px;padding-top:12px;border-top:1px solid rgba(255,253,249,.3)">Стоимость доставки</span><b style="font-size:22px">[ПО ТАРИФУ GLOBFINEX]</b></div></div>';
+  var num = function (v) { var n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? 0 : n; };
+  var calc = function () { var v = num($('#l').value) * num($('#wd').value) * num($('#h').value) / 1e6; $('#vol').textContent = v.toFixed(3).replace('.', ','); $('#den').textContent = v > 0 ? Math.round(num($('#w').value) / v) : '—'; };
+  ['#w', '#l', '#wd', '#h'].forEach(function (s) { $(s).oninput = calc; }); calc();
+}
+
+function vProfile(u) {
+  $('#app').innerHTML = '<h1>Профиль</h1><div class="card" style="max-width:680px"><div class="row" style="margin-bottom:16px"><span class="badge b-blue" style="font-size:14px">' + E(u.code) + '</span><span class="muted">Зарегистрирован ' + GLF.fdate(u.created) + '</span></div><form id="f" class="grid2">' +
+    '<label class="f full">ФИО<input class="in" name="name" value="' + E(u.name) + '"></label>' +
+    '<label class="f">Телефон<input class="in" value="' + E(GLF.fmtPhone(u.phone)) + '" disabled></label>' +
+    '<label class="f">Email<input class="in" name="email" value="' + E(u.email) + '"></label>' +
+    '<label class="f">Велаят<input class="in" value="' + E(GLF.regionName(u.region)) + '" disabled></label>' +
+    '<label class="f">Город / адрес<input class="in" name="city" value="' + E(u.city) + '"></label>' +
+    '<label class="f">Логин<input class="in" value="' + E(u.login) + '" disabled></label>' +
+    '<div class="full row"><button class="btn" type="submit">Сохранить</button><span class="muted">Телефон и логин меняет администратор.</span></div></form></div>';
+  $('#f').onsubmit = function (e) { e.preventDefault(); var c = GLF.client(u.id); c.name = this.name.value.trim() || c.name; c.email = this.email.value.trim(); c.city = this.city.value.trim(); GLF.save(); GLF.toast('Изменения сохранены'); render(); };
+}
+
+function bindCommon(root) {
+  root.addEventListener('click', function (e) {
+    var g = e.target.closest('[data-go]'); if (g) { var b = document.querySelector('.modal-bg'); if (b) b.remove(); $('#panel').hidden = true; go(g.getAttribute('data-go')); return; }
+    var o = e.target.closest('[data-order]'); if (o) { openOrder(o.getAttribute('data-order')); return; }
+    var r = e.target.closest('[data-receipt]'); if (r) { openReceipt(r.getAttribute('data-receipt')); return; }
+    if (e.target.closest('#logout')) { setMe(null); go('shop'); }
+  });
+}
+bindCommon(document.querySelector('header')); bindCommon(document.querySelector('#app')); bindCommon(document.querySelector('#chatBox'));
+$('#fab').onclick = function () { $('#panel').hidden = !$('#panel').hidden; };
+$('#resetDemo').onclick = function () { if (confirm('Вернуть тестовые данные к исходным?')) { GLF.reset(); setMe(null); go('shop'); } };
+window.addEventListener('storage', function () { GLF.reload(); if (!document.querySelector('.modal-bg')) render(); });
+view = me() ? 'my' : 'shop'; render();
 </script>
 </body>
 </html>
