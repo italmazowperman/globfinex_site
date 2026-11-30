@@ -13,7 +13,7 @@
 <style>
 .wrap{max-width:1200px;margin:0 auto;padding:0 20px}
 header{background:var(--card);border-bottom:1px solid var(--line)}
-.bar{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:12px 0}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding-top:12px;padding-bottom:12px}
 .logo{display:flex;align-items:center;gap:10px;margin-right:10px;cursor:pointer;background:none;border:0;padding:0}
 .brand{font-weight:800;font-size:20px;color:var(--blue)}
 nav{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 auto}
@@ -41,6 +41,25 @@ main{padding:28px 0 110px}
 .msg{background:var(--bg);border-radius:12px 12px 12px 4px;padding:10px 12px;font-size:14px}
 .kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .kv b{display:block}
+.acts{margin-left:auto;gap:8px}
+.panel{display:flex;flex-direction:column;max-height:calc(100vh - 120px)}
+.panel .h{display:flex;align-items:center;justify-content:space-between}
+.panel .h button{border:0;background:transparent;color:var(--card);font-size:22px;line-height:1}
+.panel .thread{height:300px;max-height:50vh}
+.quick{display:flex;flex-wrap:wrap;gap:6px;padding:10px 10px 0;background:var(--card)}
+.quick button{border:1px solid var(--blue);color:var(--blue);background:transparent;border-radius:999px;padding:5px 10px;font-size:12px;font-weight:600}
+.fab .unr{position:absolute;top:-2px;right:-2px}
+@media (max-width:760px){
+.wrap{padding:0 14px}
+.bar{gap:10px;padding-top:10px;padding-bottom:10px}
+.logo{margin-right:0}
+.acts{order:2}
+nav{order:3;flex:1 1 100%;flex-wrap:nowrap;gap:2px}
+.tab{flex:1 1 auto;padding:8px 4px;font-size:12px;white-space:nowrap;text-align:center}
+.chip{padding:6px 10px}.chip .ava{display:none}
+.hero{padding:22px}.hero h1{font-size:26px}
+.panel{left:10px;right:10px;width:auto;bottom:84px}
+}
 </style>
 </head>
 <body>
@@ -48,8 +67,8 @@ main{padding:28px 0 110px}
 <header><div class="wrap bar" id="hdr"></div></header>
 <main class="wrap" id="app"></main>
 <div id="chatBox" hidden>
-<div class="panel" id="panel" hidden><div class="h">Помощник Globfinex</div><div style="padding:14px;display:flex;flex-direction:column;gap:10px"><div class="msg">Здравствуйте! Я подскажу статус заказа, адрес склада или стоимость доставки. В рабочей версии здесь будет ИИ-помощник и оператор.</div><div class="row"><button class="btn sm ghost" type="button" data-go="my">Мои заказы</button><button class="btn sm ghost" type="button" data-go="wh">Адрес склада</button></div></div></div>
-<button class="fab" id="fab" type="button" aria-label="Открыть чат"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></button>
+<div class="panel" id="panel" hidden><div class="h"><span>Чат с Globfinex</span><button type="button" id="chatClose" aria-label="Закрыть чат">×</button></div><div class="thread" id="thread"></div><div class="quick"><button type="button" data-ask="Где мой груз?">Где мой груз?</button><button type="button" data-ask="Адрес склада">Адрес склада</button><button type="button" data-ask="Сколько к оплате?">Сколько к оплате?</button><button type="button" data-ask="Позовите оператора">Оператор</button></div><form class="sendbar" id="chatForm"><label class="sr" for="chatIn">Сообщение</label><input class="in" id="chatIn" placeholder="Напишите сообщение…" autocomplete="off"><button class="btn" type="submit">Отправить</button></form></div>
+<button class="fab" id="fab" type="button" aria-label="Открыть чат"><span class="unr" id="fabUnr" hidden></span><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></button>
 </div>
 <script>
 var E = GLF.esc, view = 'shop', SKEY = 'glf_session_v2';
@@ -62,12 +81,21 @@ function header() {
   var u = me(), tabs = u ? [['my', 'Мои грузы'], ['track', 'Трекинг'], ['wh', 'Склад'], ['calc', 'Калькулятор'], ['shop', 'Витрина']] : [['shop', 'Витрина']];
   var h = '<button class="logo" type="button" data-go="' + (u ? 'my' : 'shop') + '"><span class="mark">G</span><span class="brand">Globfinex</span></button><nav aria-label="Разделы">';
   tabs.forEach(function (t) { h += '<button class="tab' + (view === t[0] ? ' on' : '') + '" type="button" data-go="' + t[0] + '">' + t[1] + '</button>'; });
-  h += '</nav><div class="row">';
+  h += '</nav><div class="acts row">';
   if (u) h += '<button class="chip" type="button" data-go="profile"><span class="ava">' + E(u.name.split(' ').map(function (w) { return w[0]; }).join('').slice(0, 2)) + '</span>' + E(u.code) + '</button><button class="btn sm light" type="button" id="logout">Выйти</button>';
   else h += '<button class="btn sm ghost" type="button" data-go="login">Войти</button><button class="btn sm" type="button" data-go="register">Регистрация</button>';
   $('#hdr').innerHTML = h + '</div>';
   $('#chatBox').hidden = !u;
+  if (u) { var n = GLF.chatOf(u.id).unreadClient; $('#fabUnr').hidden = !n || !$('#panel').hidden; $('#fabUnr').textContent = n; }
 }
+
+function drawChat() {
+  var u = me(); if (!u) return; var ch = GLF.chatOf(u.id);
+  if (ch.unreadClient) { ch.unreadClient = 0; GLF.save(); }
+  $('#fabUnr').hidden = true;
+  var t = $('#thread'); t.innerHTML = GLF.chatHtml(ch.msgs, 'client'); t.scrollTop = t.scrollHeight;
+}
+function sendChat(text) { var u = me(); text = String(text || '').trim(); if (!u || !text) return; GLF.sendClient(u.id, text); drawChat(); }
 
 function render() {
   var u = me();
@@ -228,9 +256,12 @@ function bindCommon(root) {
   });
 }
 bindCommon(document.querySelector('header')); bindCommon(document.querySelector('#app')); bindCommon(document.querySelector('#chatBox'));
-$('#fab').onclick = function () { $('#panel').hidden = !$('#panel').hidden; };
+$('#fab').onclick = function () { $('#panel').hidden = !$('#panel').hidden; if (!$('#panel').hidden) { drawChat(); $('#chatIn').focus(); } };
+$('#chatClose').onclick = function () { $('#panel').hidden = true; };
+$('#chatForm').onsubmit = function (e) { e.preventDefault(); sendChat($('#chatIn').value); $('#chatIn').value = ''; };
+document.querySelectorAll('[data-ask]').forEach(function (b) { b.onclick = function () { sendChat(b.getAttribute('data-ask')); }; });
 $('#resetDemo').onclick = function () { if (confirm('Вернуть тестовые данные к исходным?')) { GLF.reset(); setMe(null); go('shop'); } };
-window.addEventListener('storage', function () { GLF.reload(); if (!document.querySelector('.modal-bg')) render(); });
+window.addEventListener('storage', function () { GLF.reload(); if (!$('#panel').hidden) drawChat(); if (!document.querySelector('.modal-bg')) render(); });
 view = me() ? 'my' : 'shop'; render();
 </script>
 </body>
