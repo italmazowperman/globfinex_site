@@ -6,114 +6,317 @@
 <title>Globfinex — админ-панель (демо)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="shared.js"></script>
 <style>
-:root{--blue:#1A2B6D;--navy:#0F1440;--bg:#F7F2EA;--card:#FFFDF9;--line:#E7DFD2;--ink:#1B2333;--muted:#5E6675}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);font-family:Manrope,system-ui,sans-serif;color:var(--ink)}
-button,input{font:inherit}button{cursor:pointer}
 .app{min-height:100vh;display:flex;flex-wrap:wrap}
-aside{flex:1 1 240px;max-width:100%;background:var(--navy);color:var(--card);padding:24px 16px}
-.logo{display:flex;align-items:center;gap:10px;padding:0 8px 24px}
-.mark{width:34px;height:34px;border-radius:9px;background:var(--bg);color:var(--navy);display:flex;align-items:center;justify-content:center;font-weight:800}
+aside{flex:1 1 230px;max-width:100%;background:var(--navy);color:var(--card);padding:20px 14px}
+.logo{display:flex;align-items:center;gap:10px;padding:0 8px 20px}
+.logo .mark{background:var(--bg);color:var(--navy)}
 .tag{font-size:11px;font-weight:700;background:rgba(255,253,249,.15);border-radius:6px;padding:2px 6px}
 nav{display:flex;flex-direction:column;gap:2px}
-.item{text-align:left;border:0;border-radius:10px;padding:11px 12px;font-size:14px;font-weight:700;background:transparent;color:var(--card);opacity:.82}
+.item{text-align:left;border:0;border-radius:10px;padding:10px 12px;font-size:14px;font-weight:700;background:transparent;color:var(--card);opacity:.82;display:flex;justify-content:space-between;align-items:center}
 .item.on{background:rgba(255,253,249,.16);opacity:1}
-main{flex:999 1 560px;min-width:0;padding:28px 32px 64px}
-.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:24px}
-h1{margin:0;font-size:28px;font-weight:800}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
-.tiles .v{font-size:30px;font-weight:800;margin-top:6px}
-.muted{color:var(--muted);font-size:13px}
-.okbar{margin-top:20px;background:#E6F2EB;color:#1F6B45;border-radius:12px;padding:14px 18px;font-weight:600;font-size:14px}
-.tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
-.tools input{flex:1 1 300px;min-width:0;height:44px;border:1px solid var(--line);border-radius:10px;padding:0 14px;background:var(--card)}
-.btn{height:44px;padding:0 18px;border:0;border-radius:10px;background:var(--blue);color:var(--card);font-weight:700}
-.tbl{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:14px;min-width:760px}
-th{text-align:left;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.4px;padding:14px 18px}
-td{padding:14px 18px;border-top:1px solid #EFE8DC}
-.badge{border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700}
-.ok{background:#E6F2EB;color:#1F6B45}.way{background:#FBEBD3;color:#8A4B00}.wait{background:#ECE7DE;color:#3E4656}.bad{background:#FBE3E3;color:#9B1C1C}
-.ol{border:1px solid var(--blue);background:transparent;color:var(--blue);border-radius:8px;padding:6px 12px;font-weight:700;font-size:13px}
-.two{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
-.two>.card{flex:1 1 320px;padding:24px;display:flex;flex-direction:column;gap:14px}
-.scan{height:160px;border:2px dashed #C9BFAE;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#6B6355;font-size:14px;font-weight:600}
-label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}
-label input{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 14px;background:var(--card)}
-.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;font-size:14px}
-#issue{height:50px;border:0;border-radius:12px;font-weight:800;font-size:15px;background:var(--blue);color:var(--card)}
-#issue.done{background:#1F6B45}
-.empty{border-style:dashed;border-color:#C9BFAE;padding:48px;text-align:center;color:var(--muted)}
-.demo{background:var(--blue);color:var(--card);text-align:center;font-size:12px;padding:6px}
-.demo a{color:#C9D2F2}
-.sr{position:absolute;left:-9999px}
-[hidden]{display:none!important}
+.cnt{background:#F2B33D;color:var(--navy);border-radius:999px;font-size:11px;padding:1px 7px}
+main{flex:999 1 560px;min-width:0;padding:26px 28px 70px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin-bottom:22px}
+.tiles .v{font-size:30px;font-weight:800;margin-top:4px}
+.scan{height:58px;font-size:20px;font-weight:700;letter-spacing:.5px;border:2px solid var(--blue)}
+.log{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.log .card{padding:12px 16px;display:flex;gap:12px;align-items:center}
+.ic{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;flex:none;color:#fff}
+.prow{display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:8px;align-items:end}
+@media (max-width:640px){.prow{grid-template-columns:1fr 1fr}}
+.pick{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.labels{display:flex;flex-direction:column;gap:14px}
 </style>
 </head>
 <body>
-<div class="demo">Демо-макет · данные тестовые · <a href="index.html">открыть клиентский сайт</a></div>
+<div class="demo">Демо-версия · данные тестовые и хранятся только в этом браузере · <a href="index.html">Клиентский сайт</a> · <button type="button" id="resetDemo">Сбросить демо-данные</button></div>
 <div class="app">
-<aside>
-<div class="logo"><div class="mark">G</div><b style="font-size:18px">Globfinex</b><span class="tag">admin</span></div>
-<nav aria-label="Разделы админки">
-<button class="item on" data-tab="dash">Дашборд</button>
-<button class="item" data-tab="cargo">Грузы</button>
-<button class="item" data-tab="scan">Выдача</button>
-<button class="item" data-tab="other">Клиенты</button>
-<button class="item" data-tab="other">Витрина</button>
-<button class="item" data-tab="other">Справочник</button>
-<button class="item" data-tab="other">Чаты</button>
-<button class="item" data-tab="other">Настройки</button>
-</nav>
-</aside>
-<main>
-<div class="top"><h1 id="title">Дашборд</h1><div class="muted" style="font-size:14px">Оператор · <b style="color:var(--ink)">Айна М.</b></div></div>
-
-<section data-view="dash">
-<div class="tiles">
-<div class="card"><div class="muted">Грузы в пути</div><div class="v">—</div></div>
-<div class="card"><div class="muted">Ждут выдачи</div><div class="v">—</div></div>
-<div class="card"><div class="muted">Новые клиенты за неделю</div><div class="v">—</div></div>
-<div class="card"><div class="muted">Непрочитанные чаты</div><div class="v" style="color:var(--blue)">—</div></div>
-</div>
-<div class="okbar">Интеграция с трекингом подрядчика работает · последняя проверка [время]</div>
-</section>
-
-<section data-view="cargo" hidden>
-<div class="tools"><label class="sr" for="q">Поиск</label><input id="q" placeholder="Трек-номер, код клиента или телефон"><button class="btn" type="button">+ Принять груз</button></div>
-<div class="tbl"><table>
-<thead><tr><th>Трек подрядчика</th><th>Клиент</th><th>Статус подрядчика</th><th>Наш статус</th><th></th></tr></thead>
-<tbody>
-<tr><td><b>435356005753745</b></td><td>GLFAG0482</td><td>Прибыл в Ашхабад</td><td><span class="badge way">Ждёт приёмки</span></td><td style="text-align:right"><button class="ol">Принять и печать</button></td></tr>
-<tr><td><b>YT0726016445112</b></td><td>GLFMR1937</td><td>В пути</td><td><span class="badge wait">—</span></td><td style="text-align:right"><button class="ol">Открыть</button></td></tr>
-<tr><td><b>SF1489002375</b></td><td>не привязан</td><td>Прибыл в Ашхабад</td><td><span class="badge bad">Нет клиента</span></td><td style="text-align:right"><button class="ol">Привязать</button></td></tr>
-<tr><td><b>JT3020118845</b></td><td>GLFAG0067</td><td>Прибыл в Ашхабад</td><td><span class="badge ok">Доставлено</span></td><td style="text-align:right"><button class="ol">Открыть</button></td></tr>
-</tbody></table></div>
-</section>
-
-<section data-view="scan" hidden>
-<div class="two">
-<div class="card"><b style="font-size:18px">Сканируйте штрих-код</b><div class="scan">Камера или USB-сканер</div><label>Или введите номер<input value="GLF-000123"></label></div>
-<div class="card"><div class="muted">Найден груз GLF-000123</div><b style="font-size:20px">Аманов Мерген · GLFAG0482</b>
-<div class="facts"><div><div class="muted">Трек</div><b>…5753745</b></div><div><div class="muted">Вес</div><b>2,54 кг</b></div><div><div class="muted">Мест</div><b>1</b></div></div>
-<button id="issue" type="button">Выдать клиенту</button></div>
-</div>
-</section>
-
-<section data-view="other" hidden><div class="card empty">Раздел «<span id="otherName"></span>» появится в следующей итерации макета</div></section>
-</main>
+<aside><div class="logo"><span class="mark">G</span><b style="font-size:18px">Globfinex</b><span class="tag">admin</span></div><nav id="nav" aria-label="Разделы админки"></nav></aside>
+<main><div class="row" style="margin-bottom:20px"><h1 id="title" style="margin:0"></h1><span class="sp"></span><span class="muted">Оператор (демо)</span></div><div id="app"></div></main>
 </div>
 <script>
-document.querySelectorAll('.item').forEach((b) => b.onclick = () => {
-  document.querySelectorAll('.item').forEach((x) => x.classList.toggle('on', x === b));
-  document.querySelectorAll('[data-view]').forEach((v) => v.hidden = v.dataset.view !== b.dataset.tab);
-  document.getElementById('title').textContent = b.textContent;
-  document.getElementById('otherName').textContent = b.textContent;
+var E = GLF.esc, view = 'dash', scanLog = [];
+var $ = function (s, r) { return (r || document).querySelector(s); };
+var SECTIONS = [['dash', 'Дашборд'], ['orders', 'Заказы'], ['intake', 'Приёмка'], ['issue', 'Выдача'], ['clients', 'Клиенты'], ['requests', 'Заявки на доступ'], ['shop', 'Витрина'], ['dir', 'Справочник'], ['chats', 'Чаты'], ['settings', 'Настройки']];
+
+function counts() {
+  var db = GLF.load(), c = { arrived: 0, ready: 0, transit: 0, unpaid: 0, req: 0 };
+  db.orders.forEach(function (o) { var k = GLF.status(o).key; if (k === 'arrived') c.arrived++; if (k === 'received' || k === 'partial') c.ready++; if (k === 'transit' || k === 'created') c.transit++; if (!GLF.totals(o).isPaid) c.unpaid++; });
+  c.req = db.requests.filter(function (r) { return r.status === 'new'; }).length; return c;
+}
+function nav() {
+  var c = counts(), badge = { intake: c.arrived, requests: c.req };
+  $('#nav').innerHTML = SECTIONS.map(function (s) { return '<button class="item' + (view === s[0] ? ' on' : '') + '" type="button" data-sec="' + s[0] + '">' + s[1] + (badge[s[0]] ? '<span class="cnt">' + badge[s[0]] + '</span>' : '') + '</button>'; }).join('');
+}
+function go(v) { view = v; render(); window.scrollTo(0, 0); }
+function render() {
+  nav(); $('#title').textContent = SECTIONS.filter(function (s) { return s[0] === view; })[0][1];
+  ({ dash: vDash, orders: vOrders, intake: vIntake, issue: vIssue, clients: vClients, requests: vRequests, shop: vShop, settings: vSettings, dir: vStub, chats: vStub })[view]();
+}
+function vStub() { $('#app').innerHTML = '<div class="card" style="border-style:dashed;padding:44px;text-align:center;color:var(--muted)">Раздел появится в следующей версии прототипа.</div>'; }
+
+function orderTable(list) {
+  if (!list.length) return '<div class="card muted">Ничего не найдено.</div>';
+  var h = '<div class="tbl"><table><thead><tr><th>Код заказа</th><th>Клиент</th><th>Описание</th><th>Посылки</th><th>Статус</th><th>Оплата</th><th>Создан</th></tr></thead><tbody>';
+  list.forEach(function (o) {
+    var c = GLF.client(o.clientId), st = GLF.status(o), ps = GLF.payStatus(o), t = GLF.totals(o);
+    h += '<tr class="click" data-order="' + E(o.code) + '"><td><b>' + E(o.code) + '</b></td><td>' + E(c ? c.name : '—') + '<div class="muted">' + E(c ? c.code : '') + '</div></td><td>' + E(o.description) + (o.buyout && o.buyout.enabled ? ' <span class="badge b-blue">выкуп</span>' : '') + '</td><td>' + o.parcels.length + '</td><td><span class="badge ' + st.cls + '">' + st.text + '</span></td><td><span class="badge ' + ps.cls + '">' + ps.text + '</span>' + (t.isPaid ? '' : '<div class="muted">' + GLF.moneyMap(t.rest) + '</div>') + '</td><td>' + GLF.fdate(o.created) + '</td></tr>';
+  });
+  return h + '</tbody></table></div>';
+}
+
+function vDash() {
+  var c = counts(), db = GLF.load();
+  var tile = function (t, v, go2) { return '<button class="card" type="button" data-sec="' + go2 + '" style="text-align:left"><div class="muted">' + t + '</div><div class="v">' + v + '</div></button>'; };
+  var recent = db.orders.slice().sort(function (a, b) { return a.created < b.created ? 1 : -1; }).slice(0, 6);
+  $('#app').innerHTML = '<div class="tiles">' + tile('В пути', c.transit, 'orders') + tile('На складе в Ашхабаде — забрать', c.arrived, 'intake') + tile('В пункте выдачи', c.ready, 'issue') + tile('Ожидают оплаты', c.unpaid, 'orders') + tile('Заявки на доступ', c.req, 'requests') + tile('Клиентов', db.clients.length, 'clients') + '</div>' +
+    '<div class="row" style="margin-bottom:12px"><h2 style="margin:0">Последние заказы</h2><span class="sp"></span><button class="btn sm" type="button" id="newOrder">+ Создать заказ</button></div>' + orderTable(recent);
+  $('#newOrder').onclick = function () { createOrder(); };
+}
+
+function vOrders() {
+  $('#app').innerHTML = '<div class="row" style="margin-bottom:14px"><label class="sr" for="q">Поиск</label><input class="in" id="q" style="flex:1 1 280px" placeholder="Код заказа, трек-номер, код клиента, имя или телефон"><select class="in" id="fs" style="width:auto"><option value="">Все статусы</option><option value="created">Заказ создан</option><option value="transit">В пути</option><option value="arrived">На складе в Ашхабаде</option><option value="received">В пункте выдачи</option><option value="issued">Выдан</option><option value="unpaid">Ожидает оплаты</option></select><button class="btn" type="button" id="newOrder">+ Создать заказ</button></div><div id="list"></div>';
+  var draw = function () {
+    var q = $('#q').value.trim().toLowerCase(), fs = $('#fs').value;
+    var list = GLF.load().orders.filter(function (o) {
+      var c = GLF.client(o.clientId), k = GLF.status(o).key;
+      if (fs === 'unpaid' && GLF.totals(o).isPaid) return false;
+      if (fs === 'received' && k !== 'received' && k !== 'partial') return false;
+      if (fs && fs !== 'unpaid' && fs !== 'received' && k !== fs) return false;
+      if (!q) return true;
+      var hay = [o.code, o.description, c && c.code, c && c.name, c && c.phone].concat(o.parcels.map(function (p) { return p.track; })).join(' ').toLowerCase();
+      return hay.indexOf(q) >= 0;
+    }).sort(function (a, b) { return a.created < b.created ? 1 : -1; });
+    $('#list').innerHTML = orderTable(list);
+  };
+  $('#q').oninput = draw; $('#fs').onchange = draw; $('#newOrder').onclick = function () { createOrder(); }; draw();
+}
+
+function curOptions(sel) { return GLF.load().currencies.map(function (c) { return '<option' + (c === sel ? ' selected' : '') + '>' + E(c) + '</option>'; }).join(''); }
+function lastExt(track) { var ev = GLF.trackEvents(track); if (!ev.length) return 'у подрядчика пока нет данных'; var l = ev[ev.length - 1]; return (l.final ? 'Прибыл на склад в Ашхабаде' : l.text) + ' · ' + GLF.fdate(l.at); }
+
+function createOrder(preset) {
+  preset = preset || {}; var db = GLF.load();
+  var copts = db.clients.map(function (c) { return '<option value="' + c.id + '"' + (c.id === preset.clientId ? ' selected' : '') + '>' + E(c.code) + ' — ' + E(c.name) + '</option>'; }).join('');
+  var m = GLF.modal('<h2 style="font-size:22px">Новый заказ</h2><form id="of" class="grid2">' +
+    '<label class="f">Клиент<select class="in" name="client"><option value="">— выберите —</option>' + copts + '</select></label>' +
+    '<div class="f" style="font-size:13px;font-weight:600">Код заказа (присвоится автоматически)<div class="in" id="codePrev" style="display:flex;align-items:center;background:var(--bg);font-weight:800;color:var(--blue)">—</div></div>' +
+    '<label class="f full">Описание груза<input class="in" name="desc" placeholder="Например, детская одежда"></label>' +
+    '<div class="full"><div class="row" style="margin-bottom:8px"><b>Посылки (трек-номера подрядчика)</b><span class="sp"></span><button class="btn sm light" type="button" id="addP">+ Посылка</button></div><div id="parcels" style="display:flex;flex-direction:column;gap:10px"></div></div>' +
+    '<label class="f">Стоимость доставки<input class="in" name="dAmount" inputmode="decimal" placeholder="0"></label><label class="f">Валюта<select class="in" name="dCur">' + curOptions('TMT') + '</select></label>' +
+    '<label class="full row" style="gap:8px;font-weight:700"><input type="checkbox" name="buy" id="buy" style="width:18px;height:18px"> Выкуп товара (дополнительная услуга)</label>' +
+    '<div class="full grid2" id="buyBox" hidden><label class="f full">Что выкупить (товар, ссылка, размеры)<textarea class="in" name="bDetails"></textarea></label><label class="f">Сумма выкупа<input class="in" name="bAmount" inputmode="decimal"></label><label class="f">Валюта выкупа<select class="in" name="bCur">' + curOptions('CNY') + '</select></label></div>' +
+    '<label class="f full">Примечание<input class="in" name="notes"></label>' +
+    '<div class="err full" id="oerr" style="color:var(--bad);font-weight:600;font-size:13px"></div><div class="full row"><button class="btn" type="submit">Создать заказ и напечатать этикетки</button></div></form>', true);
+  var f = m.el.querySelector('#of');
+  var addParcel = function (track) {
+    var d = document.createElement('div'); d.className = 'prow';
+    d.innerHTML = '<label class="f">Трек-номер<input class="in" name="track" value="' + E(track || '') + '"><span class="muted ext"></span></label><label class="f">Мест<input class="in" name="places" value="1" inputmode="numeric"></label><label class="f">Вес, кг<input class="in" name="weight" inputmode="decimal"></label><label class="f">Объём, м³<input class="in" name="volume" inputmode="decimal"></label><button class="btn sm danger" type="button" aria-label="Удалить посылку">×</button>';
+    var inp = d.querySelector('[name=track]'), show = function () { d.querySelector('.ext').textContent = inp.value.trim() ? lastExt(inp.value.trim().toUpperCase()) : ''; };
+    inp.oninput = show; show();
+    d.querySelector('button').onclick = function () { d.remove(); };
+    m.el.querySelector('#parcels').appendChild(d);
+  };
+  addParcel(preset.track);
+  m.el.querySelector('#addP').onclick = function () { addParcel(); };
+  var prev = function () { m.el.querySelector('#codePrev').textContent = f.client.value ? GLF.nextOrderCode(f.client.value) : '—'; };
+  f.client.onchange = prev; prev();
+  f.buy.onchange = function () { m.el.querySelector('#buyBox').hidden = !f.buy.checked; };
+  f.onsubmit = function (e) {
+    e.preventDefault(); var err = function (t) { m.el.querySelector('#oerr').textContent = t; }, num = function (v) { var n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? 0 : n; };
+    if (!f.client.value) return err('Выберите клиента');
+    if (!f.desc.value.trim()) return err('Укажите описание груза');
+    var parcels = [], bad = '';
+    m.el.querySelectorAll('.prow').forEach(function (r) {
+      var t = r.querySelector('[name=track]').value.trim().toUpperCase(); if (!t) return;
+      if (GLF.findByAnyCode(t) || parcels.some(function (p) { return p.track === t; })) bad = t;
+      parcels.push({ track: t, places: num(r.querySelector('[name=places]').value) || 1, weight: num(r.querySelector('[name=weight]').value), volume: num(r.querySelector('[name=volume]').value), receivedAt: null });
+    });
+    if (!parcels.length) return err('Добавьте хотя бы один трек-номер');
+    if (bad) return err('Трек-номер ' + bad + ' уже привязан к другому заказу');
+    if (f.buy.checked && !num(f.bAmount.value)) return err('Укажите сумму выкупа');
+    var o = { code: GLF.nextOrderCode(f.client.value), clientId: f.client.value, created: new Date().toISOString(), description: f.desc.value.trim(), parcels: parcels, delivery: { amount: num(f.dAmount.value), currency: f.dCur.value }, buyout: f.buy.checked ? { enabled: true, details: f.bDetails.value.trim(), amount: num(f.bAmount.value), currency: f.bCur.value } : null, payments: [], issuedAt: null, notes: f.notes.value.trim() };
+    GLF.load().orders.push(o); GLF.save(); m.close(); GLF.toast('Заказ ' + o.code + ' создан'); render(); printLabels(o.code);
+  };
+}
+
+function printLabels(code) {
+  var o = GLF.order(code), c = GLF.client(o.clientId), h = '<div class="row noprint" style="margin-bottom:14px"><h2 style="margin:0">Этикетки заказа ' + E(o.code) + '</h2><span class="sp"></span><button class="btn sm" type="button" id="pr">Печать</button></div><div class="labels print-area">';
+  o.parcels.forEach(function (p, i) {
+    h += '<div class="label"><div>' + GLF.qrSvg(o.code, 3) + '</div><div style="display:flex;flex-direction:column;gap:6px;min-width:0">' + GLF.barcodeSvg(o.code) + '<b>' + E(c.code) + ' · ' + E(c.name) + '</b><span class="muted">' + E(c.city) + ' · посылка ' + (i + 1) + ' из ' + o.parcels.length + ' · ' + p.places + ' мест · ' + GLF.money(p.weight) + ' кг</span><span class="muted">Трек подрядчика: ' + E(p.track) + '</span></div></div>';
+  });
+  var m = GLF.modal(h + '</div>', true); m.el.querySelector('#pr').onclick = function () { window.print(); };
+}
+
+function openReceipt(codes) {
+  var orders = codes.map(GLF.order), c = GLF.client(orders[0].clientId), at = orders[0].issuedAt || new Date().toISOString();
+  var no = 'R-' + at.slice(2, 10).replace(/-/g, '') + '-' + orders[0].code.split('-')[1] + (orders.length > 1 ? '-' + orders.length : '');
+  var m = GLF.modal('<div class="row noprint" style="margin-bottom:12px"><h2 style="margin:0">Документ выдачи</h2><span class="sp"></span><button class="btn sm" type="button" id="pr">Печать / PDF</button></div>' + GLF.receiptHtml(orders, c, no, at), true);
+  m.el.querySelector('#pr').onclick = function () { window.print(); };
+}
+
+function openOrder(code) {
+  var o = GLF.order(code); if (!o) return; var c = GLF.client(o.clientId), st = GLF.status(o), ps = GLF.payStatus(o), t = GLF.totals(o), s = GLF.sumParcels(o);
+  var h = '<div class="row" style="margin-bottom:4px"><h2 style="margin:0;font-size:22px">' + E(o.code) + '</h2><span class="badge ' + st.cls + '">' + st.text + '</span><span class="badge ' + ps.cls + '">' + ps.text + '</span></div>';
+  h += '<div class="muted" style="margin-bottom:14px">' + E(o.description) + ' · создан ' + GLF.fdate(o.created, true) + (o.notes ? ' · ' + E(o.notes) : '') + '</div>';
+  h += '<div class="card" style="padding:14px 16px;margin-bottom:14px"><b>' + E(c.name) + '</b> · ' + E(c.code) + ' · ' + E(GLF.fmtPhone(c.phone)) + ' · ' + E(c.city) + '</div>';
+  h += '<div class="tbl" style="margin-bottom:14px"><table><thead><tr><th>Трек подрядчика</th><th>Мест</th><th>Вес, кг</th><th>Объём, м³</th><th>Статус подрядчика</th><th>Принят у нас</th></tr></thead><tbody>';
+  o.parcels.forEach(function (p) { h += '<tr><td><b>' + E(p.track) + '</b></td><td>' + p.places + '</td><td>' + GLF.money(p.weight) + '</td><td>' + GLF.money(p.volume) + '</td><td>' + E(lastExt(p.track)) + '</td><td>' + (p.receivedAt ? GLF.fdate(p.receivedAt, true) : '—') + '</td></tr>'; });
+  h += '<tr><td><b>Итого</b></td><td><b>' + s.places + '</b></td><td><b>' + GLF.money(s.weight) + '</b></td><td><b>' + GLF.money(s.volume) + '</b></td><td></td><td></td></tr></tbody></table></div>';
+  h += '<div class="row" style="align-items:flex-start;gap:14px"><div class="card" style="flex:1 1 300px"><h2>Путь груза</h2>' + GLF.timelineHtml(o) + '</div><div class="card" style="flex:1 1 300px"><h2>Стоимость и оплата</h2>';
+  h += '<div>Доставка: <b>' + (o.delivery && o.delivery.amount ? GLF.money(o.delivery.amount) + ' ' + E(o.delivery.currency) : '—') + '</b></div>';
+  if (o.buyout && o.buyout.enabled) h += '<div style="margin-top:6px">Выкуп: <b>' + GLF.money(o.buyout.amount) + ' ' + E(o.buyout.currency) + '</b><div class="muted">' + E(o.buyout.details) + '</div></div>';
+  h += '<div style="margin-top:10px">Итого: <b>' + GLF.moneyMap(t.due) + '</b><br>Оплачено: <b>' + GLF.moneyMap(t.paid) + '</b><br>Остаток: <b style="color:' + (t.isPaid ? 'var(--ok)' : 'var(--bad)') + '">' + (t.isPaid ? '0' : GLF.moneyMap(t.rest)) + '</b></div>';
+  if (o.payments.length) h += '<div class="muted" style="margin-top:8px">' + o.payments.map(function (p) { return GLF.fdate(p.at, true) + ' — ' + GLF.money(p.amount) + ' ' + E(p.currency); }).join('<br>') + '</div>';
+  var firstRest = Object.keys(t.rest)[0];
+  h += '<form id="pf" class="row" style="margin-top:12px;gap:8px"><label class="sr" for="pa">Сумма</label><input class="in" id="pa" style="flex:1 1 90px" inputmode="decimal" placeholder="Сумма" value="' + (firstRest ? t.rest[firstRest] : '') + '"><select class="in" id="pc" style="width:auto">' + curOptions(firstRest || 'TMT') + '</select><button class="btn sm green" type="submit" style="height:44px">Оплата получена</button></form></div></div>';
+  h += '<div class="row" style="margin-top:16px"><button class="btn ghost" type="button" id="lbl">Этикетки</button>' + (o.issuedAt ? '<button class="btn ghost" type="button" id="rcp">Документ выдачи</button>' : '') + (!o.issuedAt && (st.key === 'received' || st.key === 'partial') ? '<button class="btn" type="button" id="toIssue">Перейти к выдаче</button>' : '') + '</div>';
+  var m = GLF.modal(h, true);
+  m.el.querySelector('#lbl').onclick = function () { printLabels(o.code); };
+  if (m.el.querySelector('#rcp')) m.el.querySelector('#rcp').onclick = function () { openReceipt([o.code]); };
+  if (m.el.querySelector('#toIssue')) m.el.querySelector('#toIssue').onclick = function () { m.close(); go('issue'); setTimeout(function () { issueLookup(o.code); }, 0); };
+  m.el.querySelector('#pf').onsubmit = function (e) {
+    e.preventDefault(); var a = parseFloat(String(m.el.querySelector('#pa').value).replace(',', '.')); if (!(a > 0)) return;
+    o.payments.push({ at: new Date().toISOString(), amount: a, currency: m.el.querySelector('#pc').value }); GLF.save(); m.close(); render(); openOrder(o.code); GLF.toast('Оплата отмечена');
+  };
+}
+
+/* ---------- Приёмка: сканер работает как клавиатура (код + Enter) ---------- */
+function vIntake() {
+  var waiting = GLF.load().orders.filter(function (o) { return GLF.status(o).key === 'arrived' || GLF.status(o).key === 'partial'; });
+  $('#app').innerHTML = '<div class="card" style="margin-bottom:16px"><h2>Приёмка грузов со склада в Ашхабаде</h2><p class="muted" style="margin-top:-6px">Сканируйте трек-номер подрядчика на посылке (USB/Bluetooth-сканер или вручную + Enter). Посылка отметится как принятая в пункте выдачи, клиент увидит новый статус.</p><form id="sf"><label class="sr" for="sc">Код</label><input class="in scan" id="sc" autocomplete="off" placeholder="Сканируйте код…"></form><div class="log" id="log"></div></div>' +
+    '<h2>Ожидают приёмки · ' + waiting.length + '</h2>' + orderTable(waiting);
+  drawLog(); var sc = $('#sc'); sc.focus();
+  $('#sf').onsubmit = function (e) { e.preventDefault(); intake(sc.value); sc.value = ''; sc.focus(); };
+}
+function drawLog() {
+  var el = $('#log'); if (!el) return;
+  el.innerHTML = scanLog.slice(0, 8).map(function (l) { return '<div class="card"><span class="ic" style="background:' + (l.ok ? 'var(--ok)' : 'var(--bad)') + '">' + (l.ok ? '✓' : '!') + '</span><div style="flex:1;min-width:0"><b>' + E(l.title) + '</b><div class="muted">' + l.text + '</div></div>' + (l.action ? l.action : '') + '</div>'; }).join('');
+  el.querySelectorAll('[data-create]').forEach(function (b) { b.onclick = function () { createOrder({ track: b.getAttribute('data-create') }); }; });
+}
+function intake(raw) {
+  var code = String(raw || '').trim().toUpperCase(); if (!code) return;
+  var r = GLF.findByAnyCode(code), now = new Date().toISOString();
+  if (!r) { GLF.beep(false); scanLog.unshift({ ok: false, title: code + ' — не найден', text: 'Этот код не привязан ни к одному заказу.', action: '<button class="btn sm" type="button" data-create="' + E(code) + '">Создать заказ</button>' }); drawLog(); return; }
+  var o = r.order, c = GLF.client(o.clientId);
+  if (o.issuedAt) { GLF.beep(false); scanLog.unshift({ ok: false, title: code + ' — заказ уже выдан', text: E(o.code) + ' · ' + E(c.name) }); drawLog(); return; }
+  var targets = r.parcel ? [r.parcel] : o.parcels, fresh = targets.filter(function (p) { return !p.receivedAt; });
+  if (!fresh.length) { GLF.beep(false); scanLog.unshift({ ok: false, title: code + ' — уже принят', text: E(o.code) + ' · ' + E(c.name) }); drawLog(); return; }
+  fresh.forEach(function (p) { p.receivedAt = now; }); GLF.save(); GLF.beep(true);
+  var got = o.parcels.filter(function (p) { return p.receivedAt; }).length;
+  scanLog.unshift({ ok: true, title: 'Принят: ' + code, text: 'Заказ <b>' + E(o.code) + '</b> · ' + E(c.code) + ' ' + E(c.name) + ' · посылок принято ' + got + ' из ' + o.parcels.length + (got === o.parcels.length ? ' · <b style="color:var(--ok)">заказ готов к выдаче</b>' : '') });
+  render();
+}
+
+/* ---------- Выдача ---------- */
+var issueState = null;
+function vIssue() {
+  $('#app').innerHTML = '<div class="card" style="margin-bottom:16px"><h2>Выдача клиенту</h2><p class="muted" style="margin-top:-6px">Сканируйте штрих-код или QR с этикетки (код заказа) либо трек-номер. Покажем все готовые заказы этого клиента.</p><form id="sf"><label class="sr" for="sc">Код</label><input class="in scan" id="sc" autocomplete="off" placeholder="Сканируйте код…"></form></div><div id="iss"></div>';
+  var sc = $('#sc'); sc.focus();
+  $('#sf').onsubmit = function (e) { e.preventDefault(); issueLookup(sc.value); sc.value = ''; };
+  if (issueState) drawIssue();
+}
+function issueLookup(raw) {
+  var r = GLF.findByAnyCode(raw);
+  if (!r) { GLF.beep(false); issueState = null; $('#iss').innerHTML = '<div class="card"><b style="color:var(--bad)">Код не найден.</b></div>'; return; }
+  GLF.beep(true); issueState = { clientId: r.order.clientId, scanned: r.order.code, sel: {} }; issueState.sel[r.order.code] = true;
+  GLF.ordersOf(r.order.clientId).forEach(function (o) { var k = GLF.status(o).key; if (!o.issuedAt && k === 'received') issueState.sel[o.code] = true; });
+  drawIssue();
+}
+function drawIssue() {
+  var c = GLF.client(issueState.clientId), list = GLF.ordersOf(c.id).filter(function (o) { return !o.issuedAt; });
+  var h = '<div class="card" style="margin-bottom:14px"><div class="row"><div><b style="font-size:20px">' + E(c.name) + '</b><div class="muted">' + E(c.code) + ' · ' + E(GLF.fmtPhone(c.phone)) + ' · ' + E(c.city) + '</div></div></div></div>';
+  if (!list.length) { $('#iss').innerHTML = h + '<div class="card muted">У клиента нет заказов к выдаче.</div>'; return; }
+  h += '<div style="display:flex;flex-direction:column;gap:10px">';
+  list.forEach(function (o) {
+    var st = GLF.status(o), t = GLF.totals(o), ready = st.key === 'received' || st.key === 'partial';
+    h += '<label class="pick"' + (ready ? '' : ' style="opacity:.6"') + '><input type="checkbox" data-sel="' + E(o.code) + '" style="width:20px;height:20px;margin-top:2px"' + (issueState.sel[o.code] ? ' checked' : '') + (ready ? '' : ' disabled') + '><div style="flex:1;min-width:0"><div class="row" style="gap:8px"><b>' + E(o.code) + '</b><span class="badge ' + st.cls + '">' + st.text + '</span>' + (o.code === issueState.scanned ? '<span class="badge b-blue">отсканирован</span>' : '') + '</div><div class="muted">' + E(o.description) + ' · посылок ' + o.parcels.length + (st.key === 'partial' ? ' · <b style="color:var(--bad)">приняты не все посылки</b>' : '') + '</div></div><div style="text-align:right">' + (t.isPaid ? '<span class="badge b-ok">Оплачен</span>' : '<span class="badge b-bad">Ожидает оплаты</span><div style="margin-top:4px;font-weight:700">' + GLF.moneyMap(t.rest) + '</div><button class="btn sm green" type="button" data-pay="' + E(o.code) + '" style="margin-top:6px">Оплата получена</button>') + '</div></label>';
+  });
+  h += '</div><div class="row" style="margin-top:16px"><button class="btn" type="button" id="doIssue">Выдать выбранные и сформировать документ</button><span class="muted" id="issNote"></span></div>';
+  $('#iss').innerHTML = h;
+  var note = function () { var sel = Object.keys(issueState.sel).filter(function (k) { return issueState.sel[k]; }); var unpaid = sel.filter(function (k) { return !GLF.totals(GLF.order(k)).isPaid; }); $('#issNote').textContent = sel.length ? 'Выбрано: ' + sel.length + (unpaid.length ? ' · без полной оплаты: ' + unpaid.length + ' (статус «Ожидает оплаты» сохранится)' : '') : 'Ничего не выбрано'; $('#doIssue').disabled = !sel.length; };
+  $('#iss').querySelectorAll('[data-sel]').forEach(function (cb) { cb.onchange = function () { issueState.sel[cb.getAttribute('data-sel')] = cb.checked; note(); }; });
+  $('#iss').querySelectorAll('[data-pay]').forEach(function (b) { b.onclick = function (e) { e.preventDefault(); var o = GLF.order(b.getAttribute('data-pay')), t = GLF.totals(o); Object.keys(t.rest).forEach(function (cur) { o.payments.push({ at: new Date().toISOString(), amount: t.rest[cur], currency: cur }); }); GLF.save(); GLF.toast('Оплата по ' + o.code + ' отмечена'); drawIssue(); }; });
+  $('#doIssue').onclick = function () {
+    var sel = Object.keys(issueState.sel).filter(function (k) { return issueState.sel[k]; }), now = new Date().toISOString();
+    sel.forEach(function (k) { GLF.order(k).issuedAt = now; }); GLF.save(); issueState = null; render(); openReceipt(sel); GLF.toast('Выдано заказов: ' + sel.length);
+  };
+  note();
+}
+
+function vClients() {
+  $('#app').innerHTML = '<div class="row" style="margin-bottom:14px"><label class="sr" for="q">Поиск</label><input class="in" id="q" style="flex:1 1 280px" placeholder="Код, имя, телефон, логин или город"></div><div id="list"></div>';
+  var draw = function () {
+    var q = $('#q').value.trim().toLowerCase(), db = GLF.load();
+    var list = db.clients.filter(function (c) { return !q || [c.code, c.name, c.phone, c.login, c.city].join(' ').toLowerCase().indexOf(q) >= 0; });
+    var h = '<div class="tbl"><table><thead><tr><th>Код</th><th>ФИО</th><th>Телефон</th><th>Город</th><th>Логин</th><th>Заказов</th><th>Долг</th></tr></thead><tbody>';
+    list.forEach(function (c) { var os = GLF.ordersOf(c.id), debt = os.filter(function (o) { return !GLF.totals(o).isPaid; }).length; h += '<tr class="click" data-client="' + c.id + '"><td><b>' + E(c.code) + '</b></td><td>' + E(c.name) + '</td><td>' + E(GLF.fmtPhone(c.phone)) + '</td><td>' + E(c.city) + '</td><td>' + E(c.login) + '</td><td>' + os.length + '</td><td>' + (debt ? '<span class="badge b-bad">' + debt + ' заказ.</span>' : '—') + '</td></tr>'; });
+    $('#list').innerHTML = h + '</tbody></table></div>';
+  };
+  $('#q').oninput = draw; draw();
+}
+function openClient(id) {
+  var c = GLF.client(id), os = GLF.ordersOf(id);
+  var m = GLF.modal('<h2 style="font-size:22px">' + E(c.name) + ' <span class="badge b-blue">' + E(c.code) + '</span></h2><div class="grid3" style="margin-bottom:16px"><div><span class="muted">Телефон</span><br><b>' + E(GLF.fmtPhone(c.phone)) + '</b></div><div><span class="muted">Email</span><br><b>' + E(c.email) + '</b></div><div><span class="muted">Город</span><br><b>' + E(c.city) + ', ' + E(GLF.regionName(c.region)) + '</b></div><div><span class="muted">Логин</span><br><b>' + E(c.login) + '</b></div><div><span class="muted">Зарегистрирован</span><br><b>' + GLF.fdate(c.created) + '</b></div></div>' +
+    '<div class="row" style="margin-bottom:12px"><h2 style="margin:0">Заказы · ' + os.length + '</h2><span class="sp"></span><button class="btn sm" type="button" id="co">+ Создать заказ</button></div>' + orderTable(os), true);
+  m.el.querySelector('#co').onclick = function () { m.close(); createOrder({ clientId: id }); };
+  m.el.addEventListener('click', function (e) { var r = e.target.closest('[data-order]'); if (r) openOrder(r.getAttribute('data-order')); });
+}
+
+function vRequests() {
+  var db = GLF.load();
+  var h = '<p class="muted" style="margin-top:-8px">Перед применением позвоните клиенту на номер из заявки и убедитесь, что это он. Новый пароль клиент придумал сам; администратор его не видит, только применяет.</p>';
+  if (!db.requests.length) { $('#app').innerHTML = h + '<div class="card muted">Заявок нет.</div>'; return; }
+  h += '<div class="tbl"><table><thead><tr><th>Дата</th><th>Телефон</th><th>Логин</th><th>Проверка</th><th>Статус</th><th></th></tr></thead><tbody>';
+  db.requests.forEach(function (r) {
+    var c = db.clients.filter(function (x) { return x.login === r.login; })[0], match = c && c.phone === r.phone;
+    h += '<tr><td>' + GLF.fdate(r.at, true) + '</td><td>' + E(GLF.fmtPhone(r.phone)) + '</td><td>' + E(r.login) + '</td><td>' + (match ? '<span class="badge b-ok">совпадает</span> ' + E(c.name) + ' · ' + E(c.code) : '<span class="badge b-bad">телефон и логин не совпадают</span>') + '</td><td>' + (r.status === 'new' ? '<span class="badge b-way">новая</span>' : r.status === 'done' ? '<span class="badge b-ok">пароль изменён</span>' : '<span class="badge b-gray">отклонена</span>') + '</td><td style="white-space:nowrap">' + (r.status === 'new' ? (match ? '<button class="btn sm" type="button" data-apply="' + r.id + '">Применить пароль</button> ' : '') + '<button class="btn sm light" type="button" data-reject="' + r.id + '">Отклонить</button>' : '') + '</td></tr>';
+  });
+  $('#app').innerHTML = h + '</tbody></table></div>';
+  $('#app').querySelectorAll('[data-apply]').forEach(function (b) { b.onclick = function () { var r = db.requests.filter(function (x) { return x.id === b.getAttribute('data-apply'); })[0], c = db.clients.filter(function (x) { return x.login === r.login; })[0]; c.pass = r.newPass; r.status = 'done'; r.newPass = ''; GLF.save(); GLF.toast('Пароль изменён. Сообщите клиенту по телефону или SMS.'); render(); }; });
+  $('#app').querySelectorAll('[data-reject]').forEach(function (b) { b.onclick = function () { var r = db.requests.filter(function (x) { return x.id === b.getAttribute('data-reject'); })[0]; r.status = 'rejected'; r.newPass = ''; GLF.save(); render(); }; });
+}
+
+function vShop() {
+  var db = GLF.load();
+  var h = '<div class="card" style="margin-bottom:18px"><h2>Добавить товар на витрину</h2><form id="pf" class="grid2"><label class="f full">Название<input class="in" name="title"></label><label class="f full">Описание<textarea class="in" name="desc"></textarea></label><label class="f">Цена<input class="in" name="price" inputmode="decimal"></label><label class="f">Валюта<select class="in" name="cur">' + curOptions('TMT') + '</select></label><label class="f">Фото (файл до 700 КБ)<input class="in" type="file" name="file" accept="image/*" style="padding-top:9px"></label><label class="f">или ссылка на фото<input class="in" name="img" placeholder="https://…"></label><label class="f full">Ссылка на видео (необязательно)<input class="in" name="video" placeholder="https://…"></label><div class="full row"><button class="btn" type="submit">Добавить</button><span class="muted" id="perr"></span></div></form></div>';
+  h += '<div class="tbl"><table><thead><tr><th>Товар</th><th>Цена</th><th>Медиа</th><th></th></tr></thead><tbody>';
+  db.products.forEach(function (p) { h += '<tr><td><b>' + E(p.title) + '</b><div class="muted">' + E(p.description) + '</div></td><td>' + GLF.money(p.price) + ' ' + E(p.currency) + '</td><td>' + (p.image ? 'фото' : '—') + (p.video ? ' · видео' : '') + '</td><td><button class="btn sm danger" type="button" data-del="' + p.id + '">Удалить</button></td></tr>'; });
+  $('#app').innerHTML = h + '</tbody></table></div>';
+  $('#app').querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { db.products = db.products.filter(function (p) { return p.id !== b.getAttribute('data-del'); }); GLF.save(); render(); }; });
+  $('#pf').onsubmit = function (e) {
+    e.preventDefault(); var f = this, add = function (img) { db.products.unshift({ id: 'p' + Date.now(), title: f.title.value.trim(), description: f.desc.value.trim(), price: parseFloat(String(f.price.value).replace(',', '.')) || 0, currency: f.cur.value, image: img || f.img.value.trim(), video: f.video.value.trim() }); GLF.save(); GLF.toast('Товар добавлен на витрину'); render(); };
+    if (!f.title.value.trim()) { $('#perr').textContent = 'Укажите название'; return; }
+    var file = f.file.files[0];
+    if (file) { if (file.size > 700000) { $('#perr').textContent = 'Файл больше 700 КБ'; return; } var rd = new FileReader(); rd.onload = function () { add(rd.result); }; rd.readAsDataURL(file); } else add('');
+  };
+}
+
+function vSettings() {
+  var db = GLF.load(), w = db.warehouse;
+  $('#app').innerHTML = '<div class="card" style="margin-bottom:16px"><h2>Валюты</h2><div class="row" style="margin-bottom:12px">' + db.currencies.map(function (c) { return '<span class="badge b-blue" style="font-size:14px">' + E(c) + '</span>'; }).join('') + '</div><form id="cf" class="row"><label class="sr" for="cc">Код валюты</label><input class="in" id="cc" style="width:140px" maxlength="3" placeholder="EUR"><button class="btn" type="submit">Добавить валюту</button><span class="muted" id="cerr"></span></form></div>' +
+    '<div class="card" style="margin-bottom:16px"><h2>Склад в Китае (адрес для клиентов)</h2><form id="wf" class="grid2"><label class="f">Название<input class="in" name="name" value="' + E(w.name) + '"></label><label class="f">Телефон склада<input class="in" name="phone" value="' + E(w.phone) + '"></label><label class="f full">Адрес<textarea class="in" name="address">' + E(w.address) + '</textarea></label><div class="full"><button class="btn" type="submit">Сохранить</button></div></form></div>' +
+    '<div class="card"><h2>Демо-данные</h2><p class="muted">Вернуть клиентов, заказы и витрину к исходному тестовому набору.</p><button class="btn danger" type="button" id="rs">Сбросить демо-данные</button></div>';
+  $('#cf').onsubmit = function (e) { e.preventDefault(); var v = $('#cc').value.trim().toUpperCase(); if (!/^[A-Z]{3}$/.test(v)) { $('#cerr').textContent = 'Три латинские буквы, например EUR'; return; } if (db.currencies.indexOf(v) < 0) db.currencies.push(v); GLF.save(); render(); };
+  $('#wf').onsubmit = function (e) { e.preventDefault(); w.name = this.name.value.trim(); w.phone = this.phone.value.trim(); w.address = this.address.value.trim(); GLF.save(); GLF.toast('Адрес склада сохранён'); };
+  $('#rs').onclick = resetDemo;
+}
+
+function resetDemo() { if (confirm('Вернуть тестовые данные к исходным?')) { GLF.reset(); scanLog = []; issueState = null; go('dash'); } }
+document.addEventListener('click', function (e) {
+  var s = e.target.closest('[data-sec]'); if (s) { go(s.getAttribute('data-sec')); return; }
+  if (e.target.closest('.modal')) return;
+  var o = e.target.closest('[data-order]'); if (o) { openOrder(o.getAttribute('data-order')); return; }
+  var c = e.target.closest('[data-client]'); if (c) { openClient(c.getAttribute('data-client')); }
 });
-const issue = document.getElementById('issue');
-issue.onclick = () => { issue.textContent = 'Выдано ✓ · клиенту отправлено уведомление'; issue.classList.add('done'); };
+$('#resetDemo').onclick = resetDemo;
+window.addEventListener('storage', function () { GLF.reload(); if (!document.querySelector('.modal-bg')) render(); });
+render();
 </script>
 </body>
 </html>
