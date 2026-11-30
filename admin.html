@@ -42,6 +42,10 @@ main{flex:999 1 560px;min-width:0;padding:26px 28px 70px}
 .citem.on{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
 .cpane{flex:2 1 380px;min-width:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
 .cpane .thread{height:420px;max-height:60vh}
+.bk{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg)}
+.bkg{margin-top:10px}
+.bki{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:8px 0;border-top:1px dashed var(--line)}
+.bki .t{font-weight:700;flex:1 1 140px;min-width:0;word-break:break-all}
 .cam{max-width:420px;border-radius:12px;overflow:hidden;background:#000}
 @media (max-width:760px){
 aside{flex:1 1 100%;padding:10px 14px;position:sticky;top:0;z-index:20}
@@ -71,7 +75,7 @@ var SECTIONS = [['dash', 'Дашборд'], ['orders', 'Заказы'], ['intake
 
 function counts() {
   var db = GLF.load(), c = { arrived: 0, ready: 0, transit: 0, unpaid: 0, req: 0 };
-  db.orders.forEach(function (o) { var k = GLF.status(o).key; if (k === 'arrived') c.arrived++; if (k === 'received' || k === 'partial') c.ready++; if (k === 'transit' || k === 'created') c.transit++; if (!GLF.totals(o).isPaid) c.unpaid++; });
+  db.orders.forEach(function (o) { var k = GLF.status(o).key; if (k === 'arrived') c.arrived++; if (GLF.readyParcels(o).length) c.ready++; if (k === 'transit' || k === 'created') c.transit++; if (!GLF.totals(o).isPaid) c.unpaid++; });
   c.req = db.requests.filter(function (r) { return r.status === 'new'; }).length;
   c.chat = Object.keys(db.chats || {}).reduce(function (s, k) { return s + (db.chats[k].unreadOp ? 1 : 0); }, 0); return c;
 }
@@ -170,13 +174,13 @@ function vDash() {
 }
 
 function vOrders() {
-  $('#app').innerHTML = '<div class="row" style="margin-bottom:14px"><label class="sr" for="q">Поиск</label><input class="in" id="q" style="flex:1 1 280px" placeholder="Код заказа, трек-номер, код клиента, имя или телефон"><select class="in" id="fs" style="width:auto"><option value="">Все статусы</option><option value="created">Заказ создан</option><option value="transit">В пути</option><option value="arrived">На складе в Ашхабаде</option><option value="received">В пункте выдачи</option><option value="issued">Выдан</option><option value="unpaid">Ожидает оплаты</option></select><button class="btn" type="button" id="newOrder">+ Создать заказ</button></div><div id="list"></div>';
+  $('#app').innerHTML = '<div class="row" style="margin-bottom:14px"><label class="sr" for="q">Поиск</label><input class="in" id="q" style="flex:1 1 280px" placeholder="Код заказа, трек-номер, код клиента, имя или телефон"><select class="in" id="fs" style="width:auto"><option value="">Все статусы</option><option value="created">Заказ создан</option><option value="transit">В пути</option><option value="arrived">На складе в Ашхабаде</option><option value="received">В пункте выдачи</option><option value="partialIssued">Выдан частично</option><option value="issued">Выдан</option><option value="unpaid">Ожидает оплаты</option></select><button class="btn" type="button" id="newOrder">+ Создать заказ</button></div><div id="list"></div>';
   var draw = function () {
     var q = $('#q').value.trim().toLowerCase(), fs = $('#fs').value;
     var list = GLF.load().orders.filter(function (o) {
       var c = GLF.client(o.clientId), k = GLF.status(o).key;
       if (fs === 'unpaid' && GLF.totals(o).isPaid) return false;
-      if (fs === 'received' && k !== 'received' && k !== 'partial') return false;
+      if (fs === 'received' && !GLF.readyParcels(o).length) return false;
       if (fs && fs !== 'unpaid' && fs !== 'received' && k !== fs) return false;
       if (!q) return true;
       var hay = [o.code, o.description, c && c.code, c && c.name, c && c.phone].concat(o.parcels.map(function (p) { return p.track; })).join(' ').toLowerCase();
@@ -243,10 +247,8 @@ function printLabels(code) {
   var m = GLF.modal(h + '</div>', true); m.el.querySelector('#pr').onclick = function () { window.print(); };
 }
 
-function openReceipt(codes) {
-  var orders = codes.map(GLF.order), c = GLF.client(orders[0].clientId), at = orders[0].issuedAt || new Date().toISOString();
-  var no = 'R-' + at.slice(2, 10).replace(/-/g, '') + '-' + orders[0].code.split('-')[1] + (orders.length > 1 ? '-' + orders.length : '');
-  var m = GLF.modal('<div class="row noprint" style="margin-bottom:12px"><h2 style="margin:0">Документ выдачи</h2><span class="sp"></span><button class="btn sm" type="button" id="pr">Печать / PDF</button></div>' + GLF.receiptHtml(orders, c, no, at), true);
+function openDoc(doc) {
+  var m = GLF.modal('<div class="row noprint" style="margin-bottom:12px"><h2 style="margin:0">Документ выдачи</h2><span class="sp"></span><button class="btn sm" type="button" id="pr">Печать / PDF</button></div>' + GLF.issueDocHtml(doc), true);
   m.el.querySelector('#pr').onclick = function () { window.print(); };
 }
 
@@ -265,82 +267,143 @@ function openOrder(code) {
   if (o.payments.length) h += '<div class="muted" style="margin-top:8px">' + o.payments.map(function (p) { return GLF.fdate(p.at, true) + ' — ' + GLF.money(p.amount) + ' ' + E(p.currency); }).join('<br>') + '</div>';
   var firstRest = Object.keys(t.rest)[0];
   h += '<form id="pf" class="row" style="margin-top:12px;gap:8px"><label class="sr" for="pa">Сумма</label><input class="in" id="pa" style="flex:1 1 90px" inputmode="decimal" placeholder="Сумма" value="' + (firstRest ? t.rest[firstRest] : '') + '"><select class="in" id="pc" style="width:auto">' + curOptions(firstRest || 'TMT') + '</select><button class="btn sm green" type="submit" style="height:44px">Оплата получена</button></form></div></div>';
-  h += '<div class="row" style="margin-top:16px"><button class="btn ghost" type="button" id="lbl">Этикетки</button>' + (o.issuedAt ? '<button class="btn ghost" type="button" id="rcp">Документ выдачи</button>' : '') + (!o.issuedAt && (st.key === 'received' || st.key === 'partial') ? '<button class="btn" type="button" id="toIssue">Перейти к выдаче</button>' : '') + '</div>';
+  h += '<div class="row" style="margin-top:16px"><button class="btn ghost" type="button" id="lbl">Этикетки</button>' + GLF.issuesOf(o.code).map(function (d, i) { return '<button class="btn ghost" type="button" data-doc="' + i + '">Документ выдачи' + (GLF.issuesOf(o.code).length > 1 ? ' №' + (i + 1) : '') + '</button>'; }).join('') + (GLF.readyParcels(o).length ? '<button class="btn" type="button" id="toIssue">Перейти к выдаче</button>' : '') + '</div>';
   var m = GLF.modal(h, true);
   m.el.querySelector('#lbl').onclick = function () { printLabels(o.code); };
-  if (m.el.querySelector('#rcp')) m.el.querySelector('#rcp').onclick = function () { openReceipt([o.code]); };
-  if (m.el.querySelector('#toIssue')) m.el.querySelector('#toIssue').onclick = function () { m.close(); go('issue'); setTimeout(function () { issueLookup(o.code); }, 0); };
+  m.el.querySelectorAll('[data-doc]').forEach(function (b) { b.onclick = function () { openDoc(GLF.issuesOf(o.code)[Number(b.getAttribute('data-doc'))]); }; });
+  if (m.el.querySelector('#toIssue')) m.el.querySelector('#toIssue').onclick = function () { m.close(); go('issue'); setTimeout(function () { addIssue(o.code); }, 0); };
   m.el.querySelector('#pf').onsubmit = function (e) {
     e.preventDefault(); var a = parseFloat(String(m.el.querySelector('#pa').value).replace(',', '.')); if (!(a > 0)) return;
     o.payments.push({ at: new Date().toISOString(), amount: a, currency: m.el.querySelector('#pc').value }); GLF.save(); m.close(); render(); openOrder(o.code); GLF.toast('Оплата отмечена');
   };
 }
 
-/* ---------- Приёмка: сканер работает как клавиатура (код + Enter) ---------- */
+/* ---------- Приёмка: сканируем подряд несколько посылок, затем принимаем одним действием ---------- */
+var inBasket = [];
+function findParcel(code, track) { var o = GLF.order(code); return o ? o.parcels.filter(function (p) { return p.track === track; })[0] : null; }
+function groupBasket(list) { var g = {}, order = []; list.forEach(function (b) { if (!g[b.code]) { g[b.code] = []; order.push(b.code); } g[b.code].push(b.track); }); return { map: g, codes: order }; }
 function waitingHtml() {
-  var waiting = GLF.load().orders.filter(function (o) { return GLF.status(o).key === 'arrived' || GLF.status(o).key === 'partial'; });
+  var waiting = GLF.load().orders.filter(function (o) { var k = GLF.status(o).key; return k === 'arrived' || k === 'partial' || (k === 'partialIssued' && o.parcels.some(function (p) { return !p.receivedAt; })); });
   return '<h2>Ожидают приёмки · ' + waiting.length + '</h2>' + orderTable(waiting);
 }
 function vIntake() {
-  $('#app').innerHTML = '<div class="card" style="margin-bottom:16px"><h2>Приёмка грузов со склада в Ашхабаде</h2><p class="muted" style="margin-top:-6px">Сканируйте трек-номер подрядчика на посылке: USB- или Bluetooth-сканером, камерой телефона или вручную + Enter. Посылка отметится как принятая в пункте выдачи, клиент увидит новый статус.</p><form id="sf"><label class="sr" for="sc">Код</label><input class="in scan" id="sc" autocomplete="off" placeholder="Сканируйте код…"></form>' + scanTools() + '<div class="log" id="log"></div></div><div id="waitList">' + waitingHtml() + '</div>';
-  drawLog(); var sc = $('#sc'); if (!btMode && window.innerWidth > 760) sc.focus();
-  $('#sf').onsubmit = function (e) { e.preventDefault(); intake(sc.value); sc.value = ''; if (btMode || window.innerWidth > 760) sc.focus(); };
-  bindScan(intake, false);
+  $('#app').innerHTML = '<div class="card" style="margin-bottom:16px"><h2>Приёмка грузов со склада в Ашхабаде</h2><p class="muted" style="margin-top:-6px">Сканируйте посылки подряд: трек-номер подрядчика (одна посылка) или код заказа (все ещё не принятые посылки заказа). USB- или Bluetooth-сканер, камера телефона или ввод вручную + Enter. Когда всё отсканировано, нажмите «Принять».</p><form id="sf"><label class="sr" for="sc">Код</label><input class="in scan" id="sc" autocomplete="off" placeholder="Сканируйте код…"></form>' + scanTools() + '<div id="basket"></div><div class="log" id="log"></div></div><div id="waitList">' + waitingHtml() + '</div>';
+  drawBasket(); drawLog(); var sc = $('#sc'); if (!btMode && window.innerWidth > 760) sc.focus();
+  $('#sf').onsubmit = function (e) { e.preventDefault(); addIntake(sc.value); sc.value = ''; if (btMode || window.innerWidth > 760) sc.focus(); };
+  bindScan(addIntake, false);
+}
+function intakeErr(title, text, action) { GLF.beep(false); scanLog.unshift({ ok: false, title: title, text: text, action: action }); drawLog(); }
+function addIntake(raw) {
+  var code = String(raw || '').trim().toUpperCase(); if (!code) return;
+  var r = GLF.findByAnyCode(code);
+  if (!r) return intakeErr(code + ' — не найден', 'Этот код не привязан ни к одному заказу.', '<button class="btn sm" type="button" data-create="' + E(code) + '">Создать заказ</button>');
+  var o = r.order, c = GLF.client(o.clientId), targets;
+  if (r.parcel) {
+    if (GLF.parcelIssued(o, r.parcel)) return intakeErr(code + ' — посылка уже выдана', E(o.code) + ' · ' + E(c.name));
+    if (r.parcel.receivedAt) return intakeErr(code + ' — уже принята', E(o.code) + ' · ' + E(c.name));
+    targets = [r.parcel];
+  } else {
+    targets = o.parcels.filter(function (p) { return !p.receivedAt && !GLF.parcelIssued(o, p); });
+    if (!targets.length) return intakeErr(code + ' — все посылки заказа уже приняты', E(c.name));
+  }
+  var added = 0;
+  targets.forEach(function (p) { if (!inBasket.some(function (b) { return b.track === p.track; })) { inBasket.push({ code: o.code, track: p.track }); added++; } });
+  if (!added) { GLF.beep(false); GLF.toast(code + ' уже в списке'); return; }
+  GLF.beep(true); drawBasket();
+}
+function basketItem(o, p, btn) {
+  return '<div class="bki"><span class="t">' + E(p.track) + '</span><span class="muted">' + p.places + ' мест · ' + GLF.money(p.weight) + ' кг</span>' + btn + '</div>';
+}
+function drawBasket() {
+  var el = $('#basket'); if (!el) return;
+  if (!inBasket.length) { el.innerHTML = '<div class="muted" style="margin-top:12px">Отсканированные посылки появятся здесь списком.</div>'; return; }
+  var g = groupBasket(inBasket), h = '<div class="bk"><div class="row"><b>Отсканировано посылок: ' + inBasket.length + '</b><span class="sp"></span><button class="btn sm light" type="button" id="bkClear">Очистить</button></div>';
+  g.codes.forEach(function (code) {
+    var o = GLF.order(code), c = GLF.client(o.clientId);
+    h += '<div class="bkg"><div class="row" style="gap:8px"><b>' + E(code) + '</b><span class="muted">' + E(c.code) + ' · ' + E(c.name) + '</span><span class="sp"></span><span class="muted">' + g.map[code].length + ' из ' + o.parcels.length + ' посылок</span></div>';
+    g.map[code].forEach(function (t) { h += basketItem(o, findParcel(code, t), '<button class="btn sm ghost" type="button" data-rm="' + E(t) + '" aria-label="Убрать из списка">×</button>'); });
+    h += '</div>';
+  });
+  el.innerHTML = h + '<button class="btn green" type="button" id="bkGo" style="margin-top:12px;width:100%">Принять отсканированные (' + inBasket.length + ')</button></div>';
+  el.querySelectorAll('[data-rm]').forEach(function (b) { b.onclick = function () { var t = b.getAttribute('data-rm'); inBasket = inBasket.filter(function (x) { return x.track !== t; }); drawBasket(); }; });
+  $('#bkClear').onclick = function () { inBasket = []; drawBasket(); };
+  $('#bkGo').onclick = acceptIntake;
+}
+function acceptIntake() {
+  var now = new Date().toISOString(), g = groupBasket(inBasket), n = 0;
+  g.codes.forEach(function (code) {
+    var o = GLF.order(code), c = GLF.client(o.clientId), k = 0;
+    g.map[code].forEach(function (t) { var p = findParcel(code, t); if (p && !p.receivedAt) { p.receivedAt = now; k++; } });
+    n += k; var got = o.parcels.filter(function (p) { return p.receivedAt; }).length;
+    scanLog.unshift({ ok: true, title: 'Принято: ' + code + ' · ' + k + ' посыл.', text: E(c.code) + ' ' + E(c.name) + ' · в пункте выдачи ' + got + ' из ' + o.parcels.length + (got === o.parcels.length ? ' · <b style="color:var(--ok)">заказ готов к выдаче</b>' : '') });
+  });
+  GLF.save(); GLF.toast('Принято посылок: ' + n); inBasket = [];
+  drawBasket(); drawLog(); nav(); if ($('#waitList')) $('#waitList').innerHTML = waitingHtml();
 }
 function drawLog() {
   var el = $('#log'); if (!el) return;
   el.innerHTML = scanLog.slice(0, 8).map(function (l) { return '<div class="card"><span class="ic" style="background:' + (l.ok ? 'var(--ok)' : 'var(--bad)') + '">' + (l.ok ? '✓' : '!') + '</span><div style="flex:1;min-width:0"><b>' + E(l.title) + '</b><div class="muted">' + l.text + '</div></div>' + (l.action ? l.action : '') + '</div>'; }).join('');
   el.querySelectorAll('[data-create]').forEach(function (b) { b.onclick = function () { createOrder({ track: b.getAttribute('data-create') }); }; });
 }
-function intake(raw) {
-  var code = String(raw || '').trim().toUpperCase(); if (!code) return;
-  var r = GLF.findByAnyCode(code), now = new Date().toISOString();
-  if (!r) { GLF.beep(false); scanLog.unshift({ ok: false, title: code + ' — не найден', text: 'Этот код не привязан ни к одному заказу.', action: '<button class="btn sm" type="button" data-create="' + E(code) + '">Создать заказ</button>' }); drawLog(); return; }
-  var o = r.order, c = GLF.client(o.clientId);
-  if (o.issuedAt) { GLF.beep(false); scanLog.unshift({ ok: false, title: code + ' — заказ уже выдан', text: E(o.code) + ' · ' + E(c.name) }); drawLog(); return; }
-  var targets = r.parcel ? [r.parcel] : o.parcels, fresh = targets.filter(function (p) { return !p.receivedAt; });
-  if (!fresh.length) { GLF.beep(false); scanLog.unshift({ ok: false, title: code + ' — уже принят', text: E(o.code) + ' · ' + E(c.name) }); drawLog(); return; }
-  fresh.forEach(function (p) { p.receivedAt = now; }); GLF.save(); GLF.beep(true);
-  var got = o.parcels.filter(function (p) { return p.receivedAt; }).length;
-  scanLog.unshift({ ok: true, title: 'Принят: ' + code, text: 'Заказ <b>' + E(o.code) + '</b> · ' + E(c.code) + ' ' + E(c.name) + ' · посылок принято ' + got + ' из ' + o.parcels.length + (got === o.parcels.length ? ' · <b style="color:var(--ok)">заказ готов к выдаче</b>' : '') });
-  drawLog(); nav(); if ($('#waitList')) $('#waitList').innerHTML = waitingHtml();
-}
 
-/* ---------- Выдача ---------- */
-var issueState = null;
+/* ---------- Выдача: сканируем несколько посылок, выдаём только отсканированные ---------- */
+var outB = { clientId: null, items: [] };
 function vIssue() {
-  $('#app').innerHTML = '<div class="card" style="margin-bottom:16px"><h2>Выдача клиенту</h2><p class="muted" style="margin-top:-6px">Сканируйте штрих-код или QR с этикетки (код заказа) либо трек-номер. Покажем все готовые заказы этого клиента.</p><form id="sf"><label class="sr" for="sc">Код</label><input class="in scan" id="sc" autocomplete="off" placeholder="Сканируйте код…"></form>' + scanTools() + '</div><div id="iss"></div>';
+  $('#app').innerHTML = '<div class="card" style="margin-bottom:16px"><h2>Выдача клиенту</h2><p class="muted" style="margin-top:-6px">Сканируйте посылки подряд: трек-номер подрядчика (одна посылка) или код заказа с этикетки (все принятые посылки заказа). Выдаются только отсканированные посылки, остальные останутся в пункте выдачи.</p><form id="sf"><label class="sr" for="sc">Код</label><input class="in scan" id="sc" autocomplete="off" placeholder="Сканируйте код…"></form>' + scanTools() + '<div id="issMsg" style="margin-top:10px;font-weight:600"></div></div><div id="iss"></div>';
   var sc = $('#sc'); if (!btMode && window.innerWidth > 760) sc.focus();
-  $('#sf').onsubmit = function (e) { e.preventDefault(); issueLookup(sc.value); sc.value = ''; };
-  bindScan(issueLookup, true);
-  if (issueState) drawIssue();
-}
-function issueLookup(raw) {
-  var r = GLF.findByAnyCode(raw);
-  if (!r) { GLF.beep(false); issueState = null; $('#iss').innerHTML = '<div class="card"><b style="color:var(--bad)">Код не найден.</b></div>'; return; }
-  GLF.beep(true); issueState = { clientId: r.order.clientId, scanned: r.order.code, sel: {} }; issueState.sel[r.order.code] = true;
-  GLF.ordersOf(r.order.clientId).forEach(function (o) { var k = GLF.status(o).key; if (!o.issuedAt && k === 'received') issueState.sel[o.code] = true; });
+  $('#sf').onsubmit = function (e) { e.preventDefault(); addIssue(sc.value); sc.value = ''; if (btMode || window.innerWidth > 760) sc.focus(); };
+  bindScan(addIssue, false);
   drawIssue();
 }
+function issMsg(t, ok) { var el = $('#issMsg'); if (el) { el.textContent = t; el.style.color = ok ? 'var(--ok)' : 'var(--bad)'; } GLF.beep(ok); }
+function addIssue(raw) {
+  var code = String(raw || '').trim().toUpperCase(); if (!code) return;
+  var r = GLF.findByAnyCode(code); if (!r) return issMsg(code + ' — код не найден', false);
+  var o = r.order, c = GLF.client(o.clientId), targets;
+  if (outB.clientId && o.clientId !== outB.clientId) return issMsg(code + ' — посылка другого клиента (' + c.name + '). Сначала выдайте или очистите текущий список.', false);
+  if (r.parcel) {
+    if (GLF.parcelIssued(o, r.parcel)) return issMsg(code + ' — посылка уже выдана', false);
+    if (!r.parcel.receivedAt) return issMsg(code + ' — посылка ещё не принята в пункте выдачи', false);
+    targets = [r.parcel];
+  } else {
+    if (o.issuedAt) return issMsg(code + ' — заказ уже выдан', false);
+    targets = GLF.readyParcels(o); if (!targets.length) return issMsg(code + ' — нет принятых посылок к выдаче', false);
+  }
+  var added = 0;
+  targets.forEach(function (p) { if (!outB.items.some(function (b) { return b.track === p.track; })) { outB.items.push({ code: o.code, track: p.track }); added++; } });
+  if (!added) return issMsg(code + ' — уже в списке', false);
+  outB.clientId = o.clientId; issMsg('✓ ' + code + ' — добавлено посылок: ' + added, true); drawIssue();
+}
 function drawIssue() {
-  var c = GLF.client(issueState.clientId), list = GLF.ordersOf(c.id).filter(function (o) { return !o.issuedAt; });
-  var h = '<div class="card" style="margin-bottom:14px"><div class="row"><div><b style="font-size:20px">' + E(c.name) + '</b><div class="muted">' + E(c.code) + ' · ' + E(GLF.fmtPhone(c.phone)) + ' · ' + E(c.city) + '</div></div></div></div>';
-  if (!list.length) { $('#iss').innerHTML = h + '<div class="card muted">У клиента нет заказов к выдаче.</div>'; return; }
-  h += '<div style="display:flex;flex-direction:column;gap:10px">';
+  var box = $('#iss'); if (!box) return;
+  if (!outB.clientId) { box.innerHTML = ''; return; }
+  var c = GLF.client(outB.clientId), inB = function (t) { return outB.items.some(function (b) { return b.track === t; }); };
+  var list = GLF.ordersOf(c.id).filter(function (o) { return !o.issuedAt && (GLF.readyParcels(o).length || outB.items.some(function (b) { return b.code === o.code; })); });
+  var h = '<div class="card" style="margin-bottom:14px"><div class="row"><div style="min-width:0"><b style="font-size:20px">' + E(c.name) + '</b><div class="muted">' + E(c.code) + ' · ' + E(GLF.fmtPhone(c.phone)) + ' · ' + E(c.city) + '</div></div><span class="sp"></span><button class="btn sm light" type="button" id="issClear">Очистить список</button></div></div><div style="display:flex;flex-direction:column;gap:10px">';
   list.forEach(function (o) {
-    var st = GLF.status(o), t = GLF.totals(o), ready = st.key === 'received' || st.key === 'partial';
-    h += '<label class="pick"' + (ready ? '' : ' style="opacity:.6"') + '><input type="checkbox" data-sel="' + E(o.code) + '" style="width:20px;height:20px;margin-top:2px"' + (issueState.sel[o.code] ? ' checked' : '') + (ready ? '' : ' disabled') + '><div style="flex:1;min-width:0"><div class="row" style="gap:8px"><b>' + E(o.code) + '</b><span class="badge ' + st.cls + '">' + st.text + '</span>' + (o.code === issueState.scanned ? '<span class="badge b-blue">отсканирован</span>' : '') + '</div><div class="muted">' + E(o.description) + ' · посылок ' + o.parcels.length + (st.key === 'partial' ? ' · <b style="color:var(--bad)">приняты не все посылки</b>' : '') + '</div></div><div style="text-align:right">' + (t.isPaid ? '<span class="badge b-ok">Оплачен</span>' : '<span class="badge b-bad">Ожидает оплаты</span><div style="margin-top:4px;font-weight:700">' + GLF.moneyMap(t.rest) + '</div><button class="btn sm green" type="button" data-pay="' + E(o.code) + '" style="margin-top:6px">Оплата получена</button>') + '</div></label>';
+    var st = GLF.status(o), t = GLF.totals(o), left = o.parcels.filter(function (p) { return !GLF.parcelIssued(o, p); }), sel = left.filter(function (p) { return inB(p.track); }).length;
+    h += '<div class="card" style="padding:14px 16px"><div class="row" style="gap:8px"><b>' + E(o.code) + '</b><span class="badge ' + st.cls + '">' + st.text + '</span><span class="sp"></span>' + (t.isPaid ? '<span class="badge b-ok">Оплачен</span>' : '<span class="badge b-bad">Ожидает оплаты · ' + GLF.moneyMap(t.rest) + '</span><button class="btn sm green" type="button" data-pay="' + E(o.code) + '">Оплата получена</button>') + '</div><div class="muted" style="margin:4px 0 6px">' + E(o.description) + '</div>';
+    left.forEach(function (p) {
+      var btn = inB(p.track) ? '<span class="badge b-ok">отсканирована</span><button class="btn sm ghost" type="button" data-rm="' + E(p.track) + '" aria-label="Убрать из выдачи">×</button>'
+        : p.receivedAt ? '<span class="badge b-gray">не отсканирована</span><button class="btn sm light" type="button" data-add="' + E(o.code) + '|' + E(p.track) + '">+ Добавить</button>'
+        : '<span class="badge b-way">ещё не принята</span>';
+      h += basketItem(o, p, btn);
+    });
+    if (sel && sel < left.length) h += '<div class="muted" style="margin-top:6px"><b style="color:var(--blue)">Частичная выдача:</b> ' + sel + ' из ' + left.length + ' посылок, остальные останутся в пункте выдачи</div>';
+    h += '</div>';
   });
-  h += '</div><div class="row" style="margin-top:16px"><button class="btn" type="button" id="doIssue">Выдать выбранные и сформировать документ</button><span class="muted" id="issNote"></span></div>';
-  $('#iss').innerHTML = h;
-  var note = function () { var sel = Object.keys(issueState.sel).filter(function (k) { return issueState.sel[k]; }); var unpaid = sel.filter(function (k) { return !GLF.totals(GLF.order(k)).isPaid; }); $('#issNote').textContent = sel.length ? 'Выбрано: ' + sel.length + (unpaid.length ? ' · без полной оплаты: ' + unpaid.length + ' (статус «Ожидает оплаты» сохранится)' : '') : 'Ничего не выбрано'; $('#doIssue').disabled = !sel.length; };
-  $('#iss').querySelectorAll('[data-sel]').forEach(function (cb) { cb.onchange = function () { issueState.sel[cb.getAttribute('data-sel')] = cb.checked; note(); }; });
-  $('#iss').querySelectorAll('[data-pay]').forEach(function (b) { b.onclick = function (e) { e.preventDefault(); var o = GLF.order(b.getAttribute('data-pay')), t = GLF.totals(o); Object.keys(t.rest).forEach(function (cur) { o.payments.push({ at: new Date().toISOString(), amount: t.rest[cur], currency: cur }); }); GLF.save(); GLF.toast('Оплата по ' + o.code + ' отмечена'); drawIssue(); }; });
+  var n = outB.items.length, unpaid = groupBasket(outB.items).codes.filter(function (k) { return !GLF.totals(GLF.order(k)).isPaid; }).length;
+  h += '</div><div class="row" style="margin-top:16px"><button class="btn" type="button" id="doIssue" style="flex:1 1 100%;white-space:normal;height:auto;min-height:48px;padding:12px 16px"' + (n ? '' : ' disabled') + '>Выдать отсканированные (' + n + ') и сформировать документ</button><span class="muted">' + (unpaid ? 'Без полной оплаты заказов: ' + unpaid + ' — статус «Ожидает оплаты» сохранится' : '') + '</span></div>';
+  box.innerHTML = h;
+  box.querySelectorAll('[data-rm]').forEach(function (b) { b.onclick = function () { var t = b.getAttribute('data-rm'); outB.items = outB.items.filter(function (x) { return x.track !== t; }); drawIssue(); }; });
+  box.querySelectorAll('[data-add]').forEach(function (b) { b.onclick = function () { var v = b.getAttribute('data-add').split('|'); outB.items.push({ code: v[0], track: v[1] }); drawIssue(); }; });
+  box.querySelectorAll('[data-pay]').forEach(function (b) { b.onclick = function () { var o = GLF.order(b.getAttribute('data-pay')), t = GLF.totals(o); Object.keys(t.rest).forEach(function (cur) { o.payments.push({ at: new Date().toISOString(), amount: t.rest[cur], currency: cur }); }); GLF.save(); GLF.toast('Оплата по ' + o.code + ' отмечена'); drawIssue(); }; });
+  $('#issClear').onclick = function () { outB = { clientId: null, items: [] }; $('#issMsg').textContent = ''; drawIssue(); };
   $('#doIssue').onclick = function () {
-    var sel = Object.keys(issueState.sel).filter(function (k) { return issueState.sel[k]; }), now = new Date().toISOString();
-    sel.forEach(function (k) { GLF.order(k).issuedAt = now; }); GLF.save(); issueState = null; render(); openReceipt(sel); GLF.toast('Выдано заказов: ' + sel.length);
+    if (!outB.items.length) return;
+    var doc = GLF.issueParcels(outB.clientId, groupBasket(outB.items).map), cnt = outB.items.length;
+    outB = { clientId: null, items: [] }; render(); openDoc(doc); GLF.toast('Выдано посылок: ' + cnt);
   };
-  note();
 }
 
 function vClients() {
@@ -401,7 +464,7 @@ function vSettings() {
   $('#rs').onclick = resetDemo;
 }
 
-function resetDemo() { if (confirm('Вернуть тестовые данные к исходным?')) { GLF.reset(); scanLog = []; issueState = null; go('dash'); } }
+function resetDemo() { if (confirm('Вернуть тестовые данные к исходным?')) { GLF.reset(); scanLog = []; inBasket = []; outB = { clientId: null, items: [] }; go('dash'); } }
 document.addEventListener('click', function (e) {
   var s = e.target.closest('[data-sec]'); if (s) { go(s.getAttribute('data-sec')); return; }
   if (e.target.closest('.modal')) return;
