@@ -31,12 +31,37 @@ main{flex:999 1 560px;min-width:0;padding:26px 28px 70px}
 @media (max-width:640px){.prow{grid-template-columns:1fr 1fr}}
 .pick{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:#fff}
 .labels{display:flex;flex-direction:column;gap:14px}
+.tiles{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-bottom:18px}
+.tiles .card{padding:12px 14px}
+.tiles .muted{font-size:12px;line-height:1.3}
+.tiles .v{font-size:22px;margin-top:2px}
+.burger{display:none;margin-left:auto;border:0;background:rgba(255,253,249,.12);color:var(--card);width:42px;height:42px;border-radius:10px;align-items:center;justify-content:center}
+.chatwrap{display:flex;flex-wrap:wrap;gap:14px;align-items:stretch}
+.clist{flex:1 1 260px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.citem{display:flex;gap:10px;align-items:center;text-align:left;width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.citem.on{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
+.cpane{flex:2 1 380px;min-width:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
+.cpane .thread{height:420px;max-height:60vh}
+.cam{max-width:420px;border-radius:12px;overflow:hidden;background:#000}
+@media (max-width:760px){
+aside{flex:1 1 100%;padding:10px 14px;position:sticky;top:0;z-index:20}
+.logo{padding:0}
+.burger{display:flex}
+aside nav{display:none;margin-top:10px}
+aside.open nav{display:flex}
+main{padding:18px 14px 60px}
+#title{font-size:22px}
+.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.chatwrap.sel .clist{display:none}
+.chatwrap:not(.sel) .cpane{display:none}
+.scan{font-size:17px}
+}
 </style>
 </head>
 <body>
 <div class="demo">Демо-версия · данные тестовые и хранятся только в этом браузере · <a href="index.html">Клиентский сайт</a> · <button type="button" id="resetDemo">Сбросить демо-данные</button></div>
 <div class="app">
-<aside><div class="logo"><span class="mark">G</span><b style="font-size:18px">Globfinex</b><span class="tag">admin</span></div><nav id="nav" aria-label="Разделы админки"></nav></aside>
+<aside id="aside"><div class="logo"><span class="mark">G</span><b style="font-size:18px">Globfinex</b><span class="tag">admin</span><button class="burger" id="burger" type="button" aria-label="Открыть меню" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div><nav id="nav" aria-label="Разделы админки"></nav></aside>
 <main><div class="row" style="margin-bottom:20px"><h1 id="title" style="margin:0"></h1><span class="sp"></span><span class="muted">Оператор (демо)</span></div><div id="app"></div></main>
 </div>
 <script>
@@ -47,16 +72,81 @@ var SECTIONS = [['dash', 'Дашборд'], ['orders', 'Заказы'], ['intake
 function counts() {
   var db = GLF.load(), c = { arrived: 0, ready: 0, transit: 0, unpaid: 0, req: 0 };
   db.orders.forEach(function (o) { var k = GLF.status(o).key; if (k === 'arrived') c.arrived++; if (k === 'received' || k === 'partial') c.ready++; if (k === 'transit' || k === 'created') c.transit++; if (!GLF.totals(o).isPaid) c.unpaid++; });
-  c.req = db.requests.filter(function (r) { return r.status === 'new'; }).length; return c;
+  c.req = db.requests.filter(function (r) { return r.status === 'new'; }).length;
+  c.chat = Object.keys(db.chats || {}).reduce(function (s, k) { return s + (db.chats[k].unreadOp ? 1 : 0); }, 0); return c;
 }
 function nav() {
-  var c = counts(), badge = { intake: c.arrived, requests: c.req };
+  var c = counts(), badge = { intake: c.arrived, requests: c.req, chats: c.chat };
   $('#nav').innerHTML = SECTIONS.map(function (s) { return '<button class="item' + (view === s[0] ? ' on' : '') + '" type="button" data-sec="' + s[0] + '">' + s[1] + (badge[s[0]] ? '<span class="cnt">' + badge[s[0]] + '</span>' : '') + '</button>'; }).join('');
 }
-function go(v) { view = v; render(); window.scrollTo(0, 0); }
+function go(v) { stopCam(); view = v; setMenu(false); render(); window.scrollTo(0, 0); }
+function setMenu(open) { $('#aside').classList.toggle('open', open); $('#burger').setAttribute('aria-expanded', open ? 'true' : 'false'); }
 function render() {
-  nav(); $('#title').textContent = SECTIONS.filter(function (s) { return s[0] === view; })[0][1];
-  ({ dash: vDash, orders: vOrders, intake: vIntake, issue: vIssue, clients: vClients, requests: vRequests, shop: vShop, settings: vSettings, dir: vStub, chats: vStub })[view]();
+  stopCam(); nav(); $('#title').textContent = SECTIONS.filter(function (s) { return s[0] === view; })[0][1];
+  ({ dash: vDash, orders: vOrders, intake: vIntake, issue: vIssue, clients: vClients, requests: vRequests, shop: vShop, settings: vSettings, dir: vStub, chats: vChats })[view]();
+}
+
+/* ---------- Чаты ---------- */
+var chatSel = null;
+function vChats() {
+  var db = GLF.load(), ids = Object.keys(db.chats).filter(function (k) { return db.chats[k].msgs.length && GLF.client(k); });
+  ids.sort(function (a, b) { var la = db.chats[a].msgs.slice(-1)[0].at, lb = db.chats[b].msgs.slice(-1)[0].at; return la < lb ? 1 : -1; });
+  var opts = db.clients.map(function (c) { return '<option value="' + c.id + '">' + E(c.code) + ' — ' + E(c.name) + '</option>'; }).join('');
+  var h = '<div class="chatwrap' + (chatSel ? ' sel' : '') + '"><div class="clist"><label class="sr" for="newChat">Написать клиенту</label><select class="in" id="newChat"><option value="">Написать клиенту…</option>' + opts + '</select>';
+  if (!ids.length) h += '<div class="card muted">Чатов пока нет.</div>';
+  ids.forEach(function (id) {
+    var c = GLF.client(id), ch = db.chats[id], last = ch.msgs[ch.msgs.length - 1];
+    h += '<button class="citem' + (chatSel === id ? ' on' : '') + '" type="button" data-chat="' + id + '"><div style="flex:1;min-width:0"><div class="row" style="gap:6px"><b>' + E(c.name) + '</b><span class="muted">' + E(c.code) + '</span></div><div class="muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + E(last.text) + '</div></div><div style="text-align:right"><div class="muted" style="font-size:11px">' + GLF.fdate(last.at, true) + '</div>' + (ch.unreadOp ? '<span class="unr">' + ch.unreadOp + '</span>' : '') + '</div></button>';
+  });
+  h += '</div><div class="cpane">';
+  if (chatSel && GLF.client(chatSel)) {
+    var c = GLF.client(chatSel), ch = GLF.chatOf(chatSel);
+    if (ch.unreadOp) { ch.unreadOp = 0; GLF.save(); nav(); }
+    h += '<div class="row" style="padding:12px 14px;border-bottom:1px solid var(--line)"><button class="btn sm light" type="button" id="chatBack">← Все чаты</button><div style="min-width:0"><b>' + E(c.name) + '</b><div class="muted">' + E(c.code) + ' · ' + E(GLF.fmtPhone(c.phone)) + '</div></div><span class="sp"></span><button class="btn sm ghost" type="button" data-client="' + c.id + '">Карточка</button></div><div class="thread" id="thread">' + GLF.chatHtml(ch.msgs, 'op') + '</div><form class="sendbar" id="opForm"><label class="sr" for="opIn">Ответ</label><input class="in" id="opIn" placeholder="Ответ клиенту…" autocomplete="off"><button class="btn" type="submit">Отправить</button></form>';
+  } else h += '<div class="muted" style="padding:40px;text-align:center">Выберите чат слева</div>';
+  $('#app').innerHTML = h + '</div></div>';
+  var t = $('#thread'); if (t) t.scrollTop = t.scrollHeight;
+  $('#app').querySelectorAll('[data-chat]').forEach(function (b) { b.onclick = function () { chatSel = b.getAttribute('data-chat'); vChats(); }; });
+  $('#newChat').onchange = function () { if (this.value) { chatSel = this.value; vChats(); } };
+  if ($('#chatBack')) $('#chatBack').onclick = function () { chatSel = null; vChats(); };
+  if ($('#opForm')) $('#opForm').onsubmit = function (e) { e.preventDefault(); var v = $('#opIn').value.trim(); if (!v) return; GLF.sendOp(chatSel, v); vChats(); $('#opIn').focus(); };
+}
+
+/* ---------- Сканирование: камера телефона и Bluetooth-сканер ---------- */
+var cam = null, camLast = { code: '', at: 0 }, btMode = false;
+function loadQrLib(cb) {
+  if (window.Html5Qrcode) return cb();
+  var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js';
+  s.onload = cb; s.onerror = function () { GLF.toast('Не удалось загрузить модуль камеры. Проверьте интернет.'); }; document.head.appendChild(s);
+}
+function stopCam() { if (cam) { var c = cam; cam = null; try { c.stop().then(function () { c.clear(); }).catch(function () {}); } catch (e) {} } var b = $('#camBox'); if (b) b.hidden = true; }
+function startCam(onCode, once) {
+  var box = $('#camBox'); box.hidden = false; $('#camMsg').textContent = 'Запускаем камеру…';
+  loadQrLib(function () {
+    try {
+      cam = new Html5Qrcode('camView', { verbose: false, experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
+      cam.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 260, height: 160 } }, function (text) {
+        var now = Date.now(); if (text === camLast.code && now - camLast.at < 2500) return; camLast = { code: text, at: now };
+        onCode(text); if (once) stopCam();
+      }, function () {}).then(function () { $('#camMsg').textContent = 'Наведите камеру на штрих-код или QR'; }).catch(function (err) {
+        cam = null; $('#camMsg').textContent = 'Камера недоступна: разрешите доступ к камере в браузере (нужен HTTPS).';
+      });
+    } catch (e) { $('#camMsg').textContent = 'Камера недоступна на этом устройстве.'; }
+  });
+}
+function scanTools() {
+  return '<div class="row" style="margin-top:10px;gap:8px"><button class="btn sm light" type="button" id="camBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>Сканировать камерой</button><button class="btn sm ' + (btMode ? 'green' : 'light') + '" type="button" id="btBtn">Bluetooth-сканер: ' + (btMode ? 'вкл' : 'выкл') + '</button></div>' +
+    '<p class="muted" id="btHelp"' + (btMode ? '' : ' hidden') + ' style="margin:10px 0 0">Сканер подключается к телефону как Bluetooth-клавиатура (режим HID — см. инструкцию к сканеру) в настройках Bluetooth телефона. В этом режиме экранная клавиатура скрыта, поле держит фокус, и каждый скан вводится сюда автоматически со звуковым сигналом.</p>' +
+    '<div id="camBox" hidden style="margin-top:12px"><div class="cam" id="camView"></div><div class="row" style="margin-top:8px"><span class="muted" id="camMsg"></span><span class="sp"></span><button class="btn sm danger" type="button" id="camStop">Остановить камеру</button></div></div>';
+}
+function bindScan(onCode, once) {
+  var sc = $('#sc');
+  var applyBt = function () { if (btMode) { sc.setAttribute('inputmode', 'none'); sc.focus(); } else sc.removeAttribute('inputmode'); };
+  sc.addEventListener('blur', function () { if (btMode && !cam) setTimeout(function () { if (btMode && document.activeElement && ['INPUT', 'SELECT', 'TEXTAREA'].indexOf(document.activeElement.tagName) < 0 && !document.querySelector('.modal-bg')) sc.focus(); }, 300); });
+  $('#btBtn').onclick = function () { btMode = !btMode; this.textContent = 'Bluetooth-сканер: ' + (btMode ? 'вкл' : 'выкл'); this.className = 'btn sm ' + (btMode ? 'green' : 'light'); $('#btHelp').hidden = !btMode; applyBt(); };
+  $('#camBtn').onclick = function () { if (!cam) startCam(onCode, once); };
+  $('#camStop').onclick = stopCam;
+  applyBt();
 }
 function vStub() { $('#app').innerHTML = '<div class="card" style="border-style:dashed;padding:44px;text-align:center;color:var(--muted)">Раздел появится в следующей версии прототипа.</div>'; }
 
@@ -74,7 +164,7 @@ function vDash() {
   var c = counts(), db = GLF.load();
   var tile = function (t, v, go2) { return '<button class="card" type="button" data-sec="' + go2 + '" style="text-align:left"><div class="muted">' + t + '</div><div class="v">' + v + '</div></button>'; };
   var recent = db.orders.slice().sort(function (a, b) { return a.created < b.created ? 1 : -1; }).slice(0, 6);
-  $('#app').innerHTML = '<div class="tiles">' + tile('В пути', c.transit, 'orders') + tile('На складе в Ашхабаде — забрать', c.arrived, 'intake') + tile('В пункте выдачи', c.ready, 'issue') + tile('Ожидают оплаты', c.unpaid, 'orders') + tile('Заявки на доступ', c.req, 'requests') + tile('Клиентов', db.clients.length, 'clients') + '</div>' +
+  $('#app').innerHTML = '<div class="tiles">' + tile('В пути', c.transit, 'orders') + tile('Забрать со склада', c.arrived, 'intake') + tile('В пункте выдачи', c.ready, 'issue') + tile('Ожидают оплаты', c.unpaid, 'orders') + tile('Заявки на доступ', c.req, 'requests') + tile('Клиентов', db.clients.length, 'clients') + '</div>' +
     '<div class="row" style="margin-bottom:12px"><h2 style="margin:0">Последние заказы</h2><span class="sp"></span><button class="btn sm" type="button" id="newOrder">+ Создать заказ</button></div>' + orderTable(recent);
   $('#newOrder').onclick = function () { createOrder(); };
 }
@@ -187,12 +277,15 @@ function openOrder(code) {
 }
 
 /* ---------- Приёмка: сканер работает как клавиатура (код + Enter) ---------- */
-function vIntake() {
+function waitingHtml() {
   var waiting = GLF.load().orders.filter(function (o) { return GLF.status(o).key === 'arrived' || GLF.status(o).key === 'partial'; });
-  $('#app').innerHTML = '<div class="card" style="margin-bottom:16px"><h2>Приёмка грузов со склада в Ашхабаде</h2><p class="muted" style="margin-top:-6px">Сканируйте трек-номер подрядчика на посылке (USB/Bluetooth-сканер или вручную + Enter). Посылка отметится как принятая в пункте выдачи, клиент увидит новый статус.</p><form id="sf"><label class="sr" for="sc">Код</label><input class="in scan" id="sc" autocomplete="off" placeholder="Сканируйте код…"></form><div class="log" id="log"></div></div>' +
-    '<h2>Ожидают приёмки · ' + waiting.length + '</h2>' + orderTable(waiting);
-  drawLog(); var sc = $('#sc'); sc.focus();
-  $('#sf').onsubmit = function (e) { e.preventDefault(); intake(sc.value); sc.value = ''; sc.focus(); };
+  return '<h2>Ожидают приёмки · ' + waiting.length + '</h2>' + orderTable(waiting);
+}
+function vIntake() {
+  $('#app').innerHTML = '<div class="card" style="margin-bottom:16px"><h2>Приёмка грузов со склада в Ашхабаде</h2><p class="muted" style="margin-top:-6px">Сканируйте трек-номер подрядчика на посылке: USB- или Bluetooth-сканером, камерой телефона или вручную + Enter. Посылка отметится как принятая в пункте выдачи, клиент увидит новый статус.</p><form id="sf"><label class="sr" for="sc">Код</label><input class="in scan" id="sc" autocomplete="off" placeholder="Сканируйте код…"></form>' + scanTools() + '<div class="log" id="log"></div></div><div id="waitList">' + waitingHtml() + '</div>';
+  drawLog(); var sc = $('#sc'); if (!btMode && window.innerWidth > 760) sc.focus();
+  $('#sf').onsubmit = function (e) { e.preventDefault(); intake(sc.value); sc.value = ''; if (btMode || window.innerWidth > 760) sc.focus(); };
+  bindScan(intake, false);
 }
 function drawLog() {
   var el = $('#log'); if (!el) return;
@@ -210,15 +303,16 @@ function intake(raw) {
   fresh.forEach(function (p) { p.receivedAt = now; }); GLF.save(); GLF.beep(true);
   var got = o.parcels.filter(function (p) { return p.receivedAt; }).length;
   scanLog.unshift({ ok: true, title: 'Принят: ' + code, text: 'Заказ <b>' + E(o.code) + '</b> · ' + E(c.code) + ' ' + E(c.name) + ' · посылок принято ' + got + ' из ' + o.parcels.length + (got === o.parcels.length ? ' · <b style="color:var(--ok)">заказ готов к выдаче</b>' : '') });
-  render();
+  drawLog(); nav(); if ($('#waitList')) $('#waitList').innerHTML = waitingHtml();
 }
 
 /* ---------- Выдача ---------- */
 var issueState = null;
 function vIssue() {
-  $('#app').innerHTML = '<div class="card" style="margin-bottom:16px"><h2>Выдача клиенту</h2><p class="muted" style="margin-top:-6px">Сканируйте штрих-код или QR с этикетки (код заказа) либо трек-номер. Покажем все готовые заказы этого клиента.</p><form id="sf"><label class="sr" for="sc">Код</label><input class="in scan" id="sc" autocomplete="off" placeholder="Сканируйте код…"></form></div><div id="iss"></div>';
-  var sc = $('#sc'); sc.focus();
+  $('#app').innerHTML = '<div class="card" style="margin-bottom:16px"><h2>Выдача клиенту</h2><p class="muted" style="margin-top:-6px">Сканируйте штрих-код или QR с этикетки (код заказа) либо трек-номер. Покажем все готовые заказы этого клиента.</p><form id="sf"><label class="sr" for="sc">Код</label><input class="in scan" id="sc" autocomplete="off" placeholder="Сканируйте код…"></form>' + scanTools() + '</div><div id="iss"></div>';
+  var sc = $('#sc'); if (!btMode && window.innerWidth > 760) sc.focus();
   $('#sf').onsubmit = function (e) { e.preventDefault(); issueLookup(sc.value); sc.value = ''; };
+  bindScan(issueLookup, true);
   if (issueState) drawIssue();
 }
 function issueLookup(raw) {
@@ -315,7 +409,8 @@ document.addEventListener('click', function (e) {
   var c = e.target.closest('[data-client]'); if (c) { openClient(c.getAttribute('data-client')); }
 });
 $('#resetDemo').onclick = resetDemo;
-window.addEventListener('storage', function () { GLF.reload(); if (!document.querySelector('.modal-bg')) render(); });
+$('#burger').onclick = function () { setMenu(!$('#aside').classList.contains('open')); };
+window.addEventListener('storage', function () { GLF.reload(); if (document.querySelector('.modal-bg') || cam) return; if (view === 'chats') { var t = $('#thread'), v = $('#opIn') && $('#opIn').value; vChats(); if (v) $('#opIn').value = v; } else render(); });
 render();
 </script>
 </body>
