@@ -16,6 +16,7 @@ var GLF = (function () {
       c('c4', 'GLFDZ0315', 'Гурбанова Айна', '+99361555777', 'aina@example.com', 'DZ', 'Дашогуз', 'aina'),
       c('c5', 'GLFAG7741', 'Нурыев Сердар', '+99371222333', 'serdar@example.com', 'AG', 'Ашхабад', 'serdar')
     ];
+    clients[0].erkCode = 'E377676'; clients[1].erkCode = 'E512094';
     var ev = function (d, t, fin) { return { at: ago(d), text: t, final: !!fin }; };
     var full = function (d0) { return [ev(d0, 'Принят на склад в Китае (Иу)'), ev(d0 - 3, 'Отправлен из Китая'), ev(d0 - 9, 'Прошёл границу'), ev(d0 - 14, 'Прибыл в пункт выдачи (Ашхабад)', true)]; };
     var tracker = {
@@ -65,7 +66,7 @@ var GLF = (function () {
 
   function load() {
     if (mem) return mem;
-    try { var s = localStorage.getItem(KEY); if (s) { mem = JSON.parse(s); if (!mem.chats) { mem.chats = seedChats(); save(); } return mem; } } catch (e) {}
+    try { var s = localStorage.getItem(KEY); if (s) { mem = JSON.parse(s); if (!mem.chats) { mem.chats = seedChats(); save(); } if (!mem.erkSeeded) { mem.erkSeeded = 1; mem.clients.forEach(function (c) { if (c.id === 'c1' && !c.erkCode) c.erkCode = 'E377676'; if (c.id === 'c2' && !c.erkCode) c.erkCode = 'E512094'; }); save(); } return mem; } } catch (e) {}
     mem = seed(); save(); return mem;
   }
 
@@ -110,6 +111,12 @@ var GLF = (function () {
   function order(code) { var db = load(); code = String(code || '').trim().toUpperCase(); for (var i = 0; i < db.orders.length; i++) if (db.orders[i].code === code) return db.orders[i]; return null; }
   function ordersOf(cid) { return load().orders.filter(function (o) { return o.clientId === cid; }).sort(function (a, b) { return a.created < b.created ? 1 : -1; }); }
   /* Поиск по нашему коду заказа или трек-номеру подрядчика */
+  /* Клиент по отсканированному коду: код ERK (QR с наклейки поставщика, например E377676), наш код GLF… или прежний код */
+  function clientByScan(code) {
+    code = String(code || '').trim().toUpperCase(); if (!code) return null;
+    var m = code.match(/\bE\d{4,8}\b/); var erk = m ? m[0] : code;
+    return load().clients.filter(function (c) { return (c.erkCode && c.erkCode.toUpperCase() === erk) || c.code === code || (c.codeHistory || []).some(function (h) { return h.code === code; }); })[0] || null;
+  }
   function findByAnyCode(code) {
     code = String(code || '').trim().toUpperCase(); if (!code) return null;
     var o = order(code); if (o) return { order: o, parcel: null };
@@ -307,5 +314,5 @@ var GLF = (function () {
   }
   function beep(ok) { try { var C = window.AudioContext || window.webkitAudioContext; var ac = new C(); var o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = ok ? 1250 : 320; g.gain.value = 0.08; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + (ok ? 0.12 : 0.35)); } catch (e) {} }
 
-  return { load: load, reload: reload, save: save, reset: reset, REGIONS: REGIONS, esc: esc, fdate: fdate, money: money, moneyMap: moneyMap, normPhone: normPhone, phoneOk: phoneOk, fmtPhone: fmtPhone, regionName: regionName, client: client, clientByCode: clientByCode, order: order, ordersOf: ordersOf, findByAnyCode: findByAnyCode, nextOrderCode: nextOrderCode, newClientCode: newClientCode, trackEvents: trackEvents, status: status, totals: totals, payStatus: payStatus, timelineHtml: timelineHtml, sumParcels: sumParcels, barcodeSvg: barcodeSvg, qrSvg: qrSvg, receiptHtml: receiptHtml, parcelIssued: parcelIssued, readyParcels: readyParcels, issueParcels: issueParcels, issuesOf: issuesOf, issueDocHtml: issueDocHtml, mediaPut: mediaPut, mediaUrl: mediaUrl, mediaDel: mediaDel, hydrateMedia: hydrateMedia, compressImage: compressImage, productPhotos: productPhotos, toast: toast, modal: modal, beep: beep, chatOf: chatOf, sendClient: sendClient, sendOp: sendOp, chatHtml: chatHtml };
+  return { load: load, reload: reload, save: save, reset: reset, REGIONS: REGIONS, esc: esc, fdate: fdate, money: money, moneyMap: moneyMap, normPhone: normPhone, phoneOk: phoneOk, fmtPhone: fmtPhone, regionName: regionName, client: client, clientByCode: clientByCode, order: order, ordersOf: ordersOf, findByAnyCode: findByAnyCode, clientByScan: clientByScan, nextOrderCode: nextOrderCode, newClientCode: newClientCode, trackEvents: trackEvents, status: status, totals: totals, payStatus: payStatus, timelineHtml: timelineHtml, sumParcels: sumParcels, barcodeSvg: barcodeSvg, qrSvg: qrSvg, receiptHtml: receiptHtml, parcelIssued: parcelIssued, readyParcels: readyParcels, issueParcels: issueParcels, issuesOf: issuesOf, issueDocHtml: issueDocHtml, mediaPut: mediaPut, mediaUrl: mediaUrl, mediaDel: mediaDel, hydrateMedia: hydrateMedia, compressImage: compressImage, productPhotos: productPhotos, toast: toast, modal: modal, beep: beep, chatOf: chatOf, sendClient: sendClient, sendOp: sendOp, chatHtml: chatHtml };
 })();
