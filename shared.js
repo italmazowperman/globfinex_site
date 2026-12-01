@@ -264,11 +264,34 @@ var GLF = (function () {
     ids = (ids || []).filter(Boolean); if (!ids.length) return Promise.resolve();
     return idb().then(function (d) { var tx = d.transaction('files', 'readwrite'); ids.forEach(function (id) { tx.objectStore('files').delete(id); if (mediaUrls[id]) { URL.revokeObjectURL(mediaUrls[id]); delete mediaUrls[id]; } }); });
   }
-  /* Подставляет локальные файлы во все элементы с data-media внутри root */
+  /* Подставляет локальные файлы в элементы с data-media — только когда они подходят к экрану (ленивая загрузка) */
+  var mediaObs = null;
+  function loadMediaEl(el) {
+    var id = el.getAttribute('data-media'); if (!id) return; el.removeAttribute('data-media');
+    mediaUrl(id).then(function (u) { if (u) el.src = u; else el.alt = 'Файл недоступен в этом браузере'; });
+  }
   function hydrateMedia(root) {
-    (root || document).querySelectorAll('[data-media]').forEach(function (el) {
-      var id = el.getAttribute('data-media'); el.removeAttribute('data-media');
-      mediaUrl(id).then(function (u) { if (u) el.src = u; else el.alt = 'Файл недоступен в этом браузере'; });
+    var list = (root || document).querySelectorAll('[data-media]');
+    if (!('IntersectionObserver' in window)) { list.forEach(loadMediaEl); return; }
+    if (!mediaObs) mediaObs = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { mediaObs.unobserve(e.target); loadMediaEl(e.target); } }); }, { rootMargin: '400px 400px' });
+    list.forEach(function (el) { mediaObs.observe(el); });
+  }
+
+  /* Сжатие фото прямо в браузере: большая версия до 2048 px (визуально без потери качества) и превью 640 px для карточек */
+  function canvasBlob(bmp, maxSide, q) {
+    var k = Math.min(1, maxSide / Math.max(bmp.width, bmp.height)), w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    var cx = cv.getContext('2d'); cx.imageSmoothingQuality = 'high'; cx.drawImage(bmp, 0, 0, w, h);
+    return new Promise(function (res) { cv.toBlob(function (b) { if (b && b.type === 'image/webp') return res(b); cv.toBlob(function (j) { res(j); }, 'image/jpeg', q); }, 'image/webp', q); });
+  }
+  function compressImage(file) {
+    if (!window.createImageBitmap) return Promise.resolve({ full: file, thumb: file });
+    return createImageBitmap(file, { imageOrientation: 'from-image' }).catch(function () { return createImageBitmap(file); }).then(function (bmp) {
+      return Promise.all([canvasBlob(bmp, 2048, 0.88), canvasBlob(bmp, 640, 0.8)]).then(function (r) {
+        var small = Math.max(bmp.width, bmp.height) <= 2048, full = r[0];
+        if (!full || (small && full.size >= file.size)) full = file;   // если сжатие не дало выигрыша — оставляем оригинал
+        return { full: full, thumb: r[1] && r[1].size < full.size ? r[1] : full };
+      });
     });
   }
   function productPhotos(p) { return (p.photos || []).concat(p.image && !(p.photos || []).length ? ['legacy:' + p.image] : []); }
@@ -284,5 +307,5 @@ var GLF = (function () {
   }
   function beep(ok) { try { var C = window.AudioContext || window.webkitAudioContext; var ac = new C(); var o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = ok ? 1250 : 320; g.gain.value = 0.08; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + (ok ? 0.12 : 0.35)); } catch (e) {} }
 
-  return { load: load, reload: reload, save: save, reset: reset, REGIONS: REGIONS, esc: esc, fdate: fdate, money: money, moneyMap: moneyMap, normPhone: normPhone, phoneOk: phoneOk, fmtPhone: fmtPhone, regionName: regionName, client: client, clientByCode: clientByCode, order: order, ordersOf: ordersOf, findByAnyCode: findByAnyCode, nextOrderCode: nextOrderCode, newClientCode: newClientCode, trackEvents: trackEvents, status: status, totals: totals, payStatus: payStatus, timelineHtml: timelineHtml, sumParcels: sumParcels, barcodeSvg: barcodeSvg, qrSvg: qrSvg, receiptHtml: receiptHtml, parcelIssued: parcelIssued, readyParcels: readyParcels, issueParcels: issueParcels, issuesOf: issuesOf, issueDocHtml: issueDocHtml, mediaPut: mediaPut, mediaUrl: mediaUrl, mediaDel: mediaDel, hydrateMedia: hydrateMedia, productPhotos: productPhotos, toast: toast, modal: modal, beep: beep, chatOf: chatOf, sendClient: sendClient, sendOp: sendOp, chatHtml: chatHtml };
+  return { load: load, reload: reload, save: save, reset: reset, REGIONS: REGIONS, esc: esc, fdate: fdate, money: money, moneyMap: moneyMap, normPhone: normPhone, phoneOk: phoneOk, fmtPhone: fmtPhone, regionName: regionName, client: client, clientByCode: clientByCode, order: order, ordersOf: ordersOf, findByAnyCode: findByAnyCode, nextOrderCode: nextOrderCode, newClientCode: newClientCode, trackEvents: trackEvents, status: status, totals: totals, payStatus: payStatus, timelineHtml: timelineHtml, sumParcels: sumParcels, barcodeSvg: barcodeSvg, qrSvg: qrSvg, receiptHtml: receiptHtml, parcelIssued: parcelIssued, readyParcels: readyParcels, issueParcels: issueParcels, issuesOf: issuesOf, issueDocHtml: issueDocHtml, mediaPut: mediaPut, mediaUrl: mediaUrl, mediaDel: mediaDel, hydrateMedia: hydrateMedia, compressImage: compressImage, productPhotos: productPhotos, toast: toast, modal: modal, beep: beep, chatOf: chatOf, sendClient: sendClient, sendOp: sendOp, chatHtml: chatHtml };
 })();
