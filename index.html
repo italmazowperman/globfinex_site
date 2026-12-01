@@ -31,9 +31,11 @@ main{padding:28px 0 110px}
 .shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
 .prod{padding:0;overflow:hidden}
 .media{height:180px;background:#EDE5D8;display:flex;align-items:center;justify-content:center;color:#6B6355;font-size:13px;font-weight:600}
-.media{position:relative}
-.media img{width:100%;height:100%;object-fit:cover;flex:none;scroll-snap-align:start}
-.gal{display:flex;width:100%;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.media{position:relative;cursor:zoom-in}
+.media img.cover{width:100%;height:100%;object-fit:cover}
+.prod{content-visibility:auto;contain-intrinsic-size:auto 360px}
+.gal{display:flex;width:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:12px;background:#000}
+.gal img{width:100%;flex:none;max-height:70vh;object-fit:contain;scroll-snap-align:start;min-height:200px}
 .gal::-webkit-scrollbar{display:none}
 .cnt-ph{position:absolute;right:10px;bottom:10px;background:rgba(14,26,74,.75);color:#fff;font-size:12px;border-radius:999px;padding:2px 8px}
 .err{color:var(--bad);font-size:13px;font-weight:600}
@@ -111,18 +113,35 @@ function render() {
   fn(u);
 }
 
-function photoTag(ref, alt) { return ref.indexOf('legacy:') === 0 ? '<img src="' + E(ref.slice(7)) + '" alt="' + E(alt) + '">' : '<img data-media="' + E(ref) + '" alt="' + E(alt) + '">'; }
+function photoTag(ref, alt) { return ref.indexOf('legacy:') === 0 ? '<img src="' + E(ref.slice(7)) + '" alt="' + E(alt) + '" loading="lazy">' : '<img data-media="' + E(ref) + '" alt="' + E(alt) + '">'; }
+/* Витрина выводится порциями по 12 карточек: следующая порция подгружается при прокрутке, фото — только у видимых карточек */
+var SHOP_PAGE = 12, shopShown = 0, shopObs = null;
+function prodCard(p) {
+  var ph = GLF.productPhotos(p), th = (p.thumbs && p.thumbs.length === (p.photos || []).length) ? p.thumbs : ph;
+  return '<article class="card prod"><div class="media" data-view="' + E(p.id) + '">' + (th.length ? '<img class="cover" ' + (th[0].indexOf('legacy:') === 0 ? 'src="' + E(th[0].slice(7)) + '" loading="lazy"' : 'data-media="' + E(th[0]) + '"') + ' alt="' + E(p.title) + '">' + (th.length > 1 ? '<span class="cnt-ph">' + th.length + ' фото</span>' : '') : 'Фото товара') + '</div><div style="padding:16px;display:flex;flex-direction:column;gap:6px"><b>' + E(p.title) + '</b><div class="muted">' + E(p.description) + '</div><b style="color:var(--blue);margin-top:4px">' + GLF.money(p.price) + ' ' + E(p.currency) + '</b>' + (p.video ? '<button class="btn sm light" type="button" data-video="' + E(p.video) + '" style="align-self:flex-start;margin-top:4px">▶ Смотреть видео</button>' : '') + '</div></article>';
+}
 function vShop() {
-  var db = GLF.load(), h = '<h1>Витрина</h1><p class="muted" style="font-size:15px;margin:-10px 0 20px">Товары под заказ из Китая с доставкой в Туркменистан.</p><div class="shop">';
-  if (!db.products.length) h += '<div class="card muted">Товаров пока нет.</div>';
-  db.products.forEach(function (p) {
-    var ph = GLF.productPhotos(p);
-    h += '<article class="card prod"><div class="media">' + (ph.length ? '<div class="gal">' + ph.map(function (r) { return photoTag(r, p.title); }).join('') + '</div>' + (ph.length > 1 ? '<span class="cnt-ph">1 / ' + ph.length + '</span>' : '') : 'Фото товара') + '</div><div style="padding:16px;display:flex;flex-direction:column;gap:6px"><b>' + E(p.title) + '</b><div class="muted">' + E(p.description) + '</div><b style="color:var(--blue);margin-top:4px">' + GLF.money(p.price) + ' ' + E(p.currency) + '</b>' + (p.video ? '<button class="btn sm light" type="button" data-video="' + E(p.video) + '" style="align-self:flex-start;margin-top:4px">▶ Смотреть видео</button>' : '') + '</div></article>';
-  });
-  $('#app').innerHTML = h + '</div>';
-  GLF.hydrateMedia($('#app'));
-  $('#app').querySelectorAll('.gal').forEach(function (g) { var c = g.parentNode.querySelector('.cnt-ph'); if (c) g.addEventListener('scroll', function () { c.textContent = (Math.round(g.scrollLeft / g.clientWidth) + 1) + ' / ' + g.children.length; }); });
-  $('#app').querySelectorAll('[data-video]').forEach(function (b) { b.onclick = function () { var m = GLF.modal('<video controls playsinline autoplay style="width:100%;max-height:75vh;border-radius:12px;background:#000"></video>', true); GLF.mediaUrl(b.getAttribute('data-video')).then(function (u) { if (u) m.el.querySelector('video').src = u; else m.el.innerHTML += '<p class="muted">Видео недоступно в этом браузере.</p>'; }); }; });
+  var db = GLF.load();
+  $('#app').innerHTML = '<h1>Витрина</h1><p class="muted" style="font-size:15px;margin:-10px 0 20px">Товары под заказ из Китая с доставкой в Туркменистан.</p><div class="shop" id="shop">' + (db.products.length ? '' : '<div class="card muted">Товаров пока нет.</div>') + '</div><div id="more" style="height:1px"></div>';
+  shopShown = 0; if (shopObs) shopObs.disconnect();
+  var more = function () {
+    var list = GLF.load().products, part = list.slice(shopShown, shopShown + SHOP_PAGE); if (!part.length) return;
+    var box = $('#shop'); if (!box) return;
+    box.insertAdjacentHTML('beforeend', part.map(prodCard).join('')); shopShown += part.length; GLF.hydrateMedia(box);
+  };
+  more();
+  if ('IntersectionObserver' in window) { shopObs = new IntersectionObserver(function (es) { if (es[0].isIntersecting) more(); }, { rootMargin: '600px' }); shopObs.observe($('#more')); }
+  else { while (shopShown < db.products.length) more(); }
+  $('#shop').onclick = function (e) {
+    var vb = e.target.closest('[data-video]');
+    if (vb) { var m = GLF.modal('<video controls playsinline autoplay preload="metadata" style="width:100%;max-height:75vh;border-radius:12px;background:#000"></video>', true); GLF.mediaUrl(vb.getAttribute('data-video')).then(function (u) { if (u) m.el.querySelector('video').src = u; else m.el.innerHTML += '<p class="muted">Видео недоступно в этом браузере.</p>'; }); return; }
+    var mv = e.target.closest('[data-view]'); if (!mv) return;
+    var p = GLF.load().products.filter(function (x) { return x.id === mv.getAttribute('data-view'); })[0], ph = p && GLF.productPhotos(p);
+    if (!ph || !ph.length) return;
+    var mm = GLF.modal('<h2 style="margin-top:0">' + E(p.title) + '</h2><div class="gal big">' + ph.map(function (r) { return photoTag(r, p.title); }).join('') + '</div>' + (ph.length > 1 ? '<div class="muted" style="text-align:center;margin-top:8px" id="galN">1 / ' + ph.length + '</div>' : ''), true);
+    var g = mm.el.querySelector('.gal'); GLF.hydrateMedia(g);
+    g.addEventListener('scroll', function () { var n = mm.el.querySelector('#galN'); if (n) n.textContent = (Math.round(g.scrollLeft / g.clientWidth) + 1) + ' / ' + ph.length; });
+  };
 }
 
 function vLogin() {
