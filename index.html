@@ -31,7 +31,11 @@ main{padding:28px 0 110px}
 .shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
 .prod{padding:0;overflow:hidden}
 .media{height:180px;background:#EDE5D8;display:flex;align-items:center;justify-content:center;color:#6B6355;font-size:13px;font-weight:600}
-.media img{width:100%;height:100%;object-fit:cover}
+.media{position:relative}
+.media img{width:100%;height:100%;object-fit:cover;flex:none;scroll-snap-align:start}
+.gal{display:flex;width:100%;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.gal::-webkit-scrollbar{display:none}
+.cnt-ph{position:absolute;right:10px;bottom:10px;background:rgba(14,26,74,.75);color:#fff;font-size:12px;border-radius:999px;padding:2px 8px}
 .err{color:var(--bad);font-size:13px;font-weight:600}
 .addr{background:var(--bg);border-radius:12px;padding:16px;line-height:1.6;white-space:pre-line}
 .result{background:var(--blue);color:var(--card);border-radius:16px;padding:26px;display:flex;flex-direction:column;gap:8px}
@@ -107,13 +111,18 @@ function render() {
   fn(u);
 }
 
+function photoTag(ref, alt) { return ref.indexOf('legacy:') === 0 ? '<img src="' + E(ref.slice(7)) + '" alt="' + E(alt) + '">' : '<img data-media="' + E(ref) + '" alt="' + E(alt) + '">'; }
 function vShop() {
   var db = GLF.load(), h = '<h1>Витрина</h1><p class="muted" style="font-size:15px;margin:-10px 0 20px">Товары под заказ из Китая с доставкой в Туркменистан.</p><div class="shop">';
   if (!db.products.length) h += '<div class="card muted">Товаров пока нет.</div>';
   db.products.forEach(function (p) {
-    h += '<article class="card prod"><div class="media">' + (p.image ? '<img src="' + E(p.image) + '" alt="' + E(p.title) + '">' : 'Фото товара') + '</div><div style="padding:16px;display:flex;flex-direction:column;gap:6px"><b>' + E(p.title) + '</b><div class="muted">' + E(p.description) + '</div><b style="color:var(--blue);margin-top:4px">' + GLF.money(p.price) + ' ' + E(p.currency) + '</b>' + (p.video ? '<a href="' + E(p.video) + '" target="_blank" rel="noopener">Смотреть видео</a>' : '') + '</div></article>';
+    var ph = GLF.productPhotos(p);
+    h += '<article class="card prod"><div class="media">' + (ph.length ? '<div class="gal">' + ph.map(function (r) { return photoTag(r, p.title); }).join('') + '</div>' + (ph.length > 1 ? '<span class="cnt-ph">1 / ' + ph.length + '</span>' : '') : 'Фото товара') + '</div><div style="padding:16px;display:flex;flex-direction:column;gap:6px"><b>' + E(p.title) + '</b><div class="muted">' + E(p.description) + '</div><b style="color:var(--blue);margin-top:4px">' + GLF.money(p.price) + ' ' + E(p.currency) + '</b>' + (p.video ? '<button class="btn sm light" type="button" data-video="' + E(p.video) + '" style="align-self:flex-start;margin-top:4px">▶ Смотреть видео</button>' : '') + '</div></article>';
   });
   $('#app').innerHTML = h + '</div>';
+  GLF.hydrateMedia($('#app'));
+  $('#app').querySelectorAll('.gal').forEach(function (g) { var c = g.parentNode.querySelector('.cnt-ph'); if (c) g.addEventListener('scroll', function () { c.textContent = (Math.round(g.scrollLeft / g.clientWidth) + 1) + ' / ' + g.children.length; }); });
+  $('#app').querySelectorAll('[data-video]').forEach(function (b) { b.onclick = function () { var m = GLF.modal('<video controls playsinline autoplay style="width:100%;max-height:75vh;border-radius:12px;background:#000"></video>', true); GLF.mediaUrl(b.getAttribute('data-video')).then(function (u) { if (u) m.el.querySelector('video').src = u; else m.el.innerHTML += '<p class="muted">Видео недоступно в этом браузере.</p>'; }); }; });
 }
 
 function vLogin() {
