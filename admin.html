@@ -508,22 +508,23 @@ function vRequests() {
   $('#app').querySelectorAll('[data-reject]').forEach(function (b) { b.onclick = function () { var r = db.requests.filter(function (x) { return x.id === b.getAttribute('data-reject'); })[0]; r.status = 'rejected'; r.newPass = ''; GLF.save(); render(); }; });
 }
 
-var MAX_PHOTOS = 6, MAX_PHOTO_MB = 10, MAX_VIDEO_MB = 300;
+var MAX_PHOTOS = 6, MAX_PHOTO_MB = 25, MAX_VIDEO_MB = 300;
+function mb(n) { return (n / 1048576).toFixed(n < 1048576 ? 2 : 1).replace('.', ',') + ' МБ'; }
 function vShop() {
   var db = GLF.load();
-  var h = '<div class="card" style="margin-bottom:18px"><h2>Добавить товар на витрину</h2><p class="muted" style="margin-top:-6px">Фото и видео загружаются файлами и хранятся у нас — внешние ссылки не используются, витрина открывается без доступа к сторонним сайтам.</p><form id="pf" class="grid2"><label class="f full">Название<input class="in" name="title"></label><label class="f full">Описание<textarea class="in" name="desc"></textarea></label><label class="f">Цена<input class="in" name="price" inputmode="decimal"></label><label class="f">Валюта<select class="in" name="cur">' + curOptions('TMT') + '</select></label>' +
+  var h = '<div class="card" style="margin-bottom:18px"><h2>Добавить товар на витрину</h2><p class="muted" style="margin-top:-6px">Фото и видео загружаются файлами и хранятся у нас — внешние ссылки не используются. Фото сжимаются автоматически (до 2048 px, формат WebP, визуально без потери качества) и для карточек создаётся лёгкое превью.</p><form id="pf" class="grid2"><label class="f full">Название<input class="in" name="title"></label><label class="f full">Описание<textarea class="in" name="desc"></textarea></label><label class="f">Цена<input class="in" name="price" inputmode="decimal"></label><label class="f">Валюта<select class="in" name="cur">' + curOptions('TMT') + '</select></label>' +
     '<label class="f">Фото (до ' + MAX_PHOTOS + ' файлов, каждый до ' + MAX_PHOTO_MB + ' МБ)<input class="in" type="file" name="photos" accept="image/*" multiple style="padding-top:9px"></label>' +
     '<label class="f">Видео (необязательно, MP4/WebM до ' + MAX_VIDEO_MB + ' МБ)<input class="in" type="file" name="video" accept="video/mp4,video/webm,video/quicktime" style="padding-top:9px"></label>' +
     '<div class="full row" id="prev" style="gap:8px"></div><div class="full row"><button class="btn" type="submit" id="padd">Добавить</button><span class="muted" id="perr"></span></div></form></div>';
   h += '<div class="tbl"><table><thead><tr><th>Товар</th><th>Цена</th><th>Медиа</th><th></th></tr></thead><tbody>';
   db.products.forEach(function (p) {
-    var ph = GLF.productPhotos(p), first = ph[0];
+    var ph = GLF.productPhotos(p), first = (p.thumbs && p.thumbs[0]) || ph[0];
     var thumb = first ? (first.indexOf('legacy:') === 0 ? '<img src="' + E(first.slice(7)) + '"' : '<img data-media="' + E(first) + '"') + ' alt="" style="width:56px;height:56px;object-fit:cover;border-radius:8px;flex:none">' : '';
     h += '<tr><td><div class="row" style="gap:10px;flex-wrap:nowrap">' + thumb + '<div><b>' + E(p.title) + '</b><div class="muted">' + E(p.description) + '</div></div></div></td><td>' + GLF.money(p.price) + ' ' + E(p.currency) + '</td><td>' + (ph.length ? 'фото: ' + ph.length : '—') + (p.video ? ' · видео' : '') + '</td><td><button class="btn sm danger" type="button" data-del="' + p.id + '">Удалить</button></td></tr>';
   });
   $('#app').innerHTML = h + '</tbody></table></div>';
   GLF.hydrateMedia($('#app'));
-  $('#app').querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { var p = db.products.filter(function (x) { return x.id === b.getAttribute('data-del'); })[0]; if (!confirm('Удалить товар «' + p.title + '» вместе с фото и видео?')) return; GLF.mediaDel((p.photos || []).concat([p.video])); db.products = db.products.filter(function (x) { return x !== p; }); GLF.save(); render(); }; });
+  $('#app').querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { var p = db.products.filter(function (x) { return x.id === b.getAttribute('data-del'); })[0]; if (!confirm('Удалить товар «' + p.title + '» вместе с фото и видео?')) return; GLF.mediaDel((p.photos || []).concat(p.thumbs || [], [p.video])); db.products = db.products.filter(function (x) { return x !== p; }); GLF.save(); render(); }; });
   var f = $('#pf'), err = function (t) { $('#perr').textContent = t; };
   f.photos.onchange = function () { $('#prev').innerHTML = Array.prototype.slice.call(f.photos.files, 0, MAX_PHOTOS).map(function (fl) { return '<img src="' + URL.createObjectURL(fl) + '" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:8px">'; }).join(''); };
   f.onsubmit = function (e) {
@@ -533,11 +534,18 @@ function vShop() {
     if (photos.length > MAX_PHOTOS) return err('Не больше ' + MAX_PHOTOS + ' фото');
     if (photos.some(function (x) { return x.size > MAX_PHOTO_MB * 1048576; })) return err('Фото больше ' + MAX_PHOTO_MB + ' МБ');
     if (video && video.size > MAX_VIDEO_MB * 1048576) return err('Видео больше ' + MAX_VIDEO_MB + ' МБ');
-    $('#padd').disabled = true; err('Сохраняем файлы…');
-    Promise.all(photos.map(GLF.mediaPut)).then(function (ids) {
-      return (video ? GLF.mediaPut(video) : Promise.resolve('')).then(function (vid) {
-        db.products.unshift({ id: 'p' + Date.now(), title: f.title.value.trim(), description: f.desc.value.trim(), price: parseFloat(String(f.price.value).replace(',', '.')) || 0, currency: f.cur.value, photos: ids, video: vid });
-        GLF.save(); GLF.toast('Товар добавлен на витрину'); render();
+    $('#padd').disabled = true; err('Сжимаем фото…');
+    var before = 0, after = 0;
+    Promise.all(photos.map(function (x) { before += x.size; return GLF.compressImage(x); })).then(function (cs) {
+      cs.forEach(function (c) { after += c.full.size; });
+      err('Сохраняем файлы…');
+      return Promise.all(cs.map(function (c) { return GLF.mediaPut(c.full); })).then(function (ids) {
+        return Promise.all(cs.map(function (c) { return c.thumb === c.full ? Promise.resolve(null) : GLF.mediaPut(c.thumb); })).then(function (tids) {
+          return (video ? GLF.mediaPut(video) : Promise.resolve('')).then(function (vid) {
+            db.products.unshift({ id: 'p' + Date.now(), title: f.title.value.trim(), description: f.desc.value.trim(), price: parseFloat(String(f.price.value).replace(',', '.')) || 0, currency: f.cur.value, photos: ids, thumbs: tids.map(function (t, i) { return t || ids[i]; }), video: vid });
+            GLF.save(); render(); GLF.toast('Товар добавлен' + (before ? ' · фото ' + mb(before) + ' → ' + mb(after) : ''));
+          });
+        });
       });
     }).catch(function (x) { $('#padd').disabled = false; err('Не удалось сохранить файлы: ' + (x && x.message ? x.message : 'нет места')); });
   };
