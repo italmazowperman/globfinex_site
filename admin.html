@@ -287,7 +287,7 @@ function waitingHtml() {
   return '<h2>Ожидают приёмки · ' + waiting.length + '</h2>' + orderTable(waiting);
 }
 function vIntake() {
-  $('#app').innerHTML = '<div class="card" style="margin-bottom:16px"><h2>Приёмка грузов со склада в Ашхабаде</h2><p class="muted" style="margin-top:-6px">Сканируйте посылки подряд: трек-номер подрядчика (одна посылка) или код заказа (все ещё не принятые посылки заказа). USB- или Bluetooth-сканер, камера телефона или ввод вручную + Enter. Когда всё отсканировано, нажмите «Принять».</p><form id="sf"><label class="sr" for="sc">Код</label><input class="in scan" id="sc" autocomplete="off" placeholder="Сканируйте код…"></form>' + scanTools() + '<div id="basket"></div><div class="log" id="log"></div></div><div id="waitList">' + waitingHtml() + '</div>';
+  $('#app').innerHTML = '<div class="card" style="margin-bottom:16px"><h2>Приёмка грузов со склада в Ашхабаде</h2><p class="muted" style="margin-top:-6px">Сканируйте посылки подряд: трек-номер подрядчика (одна посылка), код заказа (все ещё не принятые посылки заказа) или QR клиента ERK (покажет клиента и его ожидающие посылки). USB- или Bluetooth-сканер, камера телефона или ввод вручную + Enter. Когда всё отсканировано, нажмите «Принять».</p><form id="sf"><label class="sr" for="sc">Код</label><input class="in scan" id="sc" autocomplete="off" placeholder="Сканируйте код…"></form>' + scanTools() + '<div id="basket"></div><div class="log" id="log"></div></div><div id="waitList">' + waitingHtml() + '</div>';
   drawBasket(); drawLog(); var sc = $('#sc'); if (!btMode && window.innerWidth > 760) sc.focus();
   $('#sf').onsubmit = function (e) { e.preventDefault(); addIntake(sc.value); sc.value = ''; if (btMode || window.innerWidth > 760) sc.focus(); };
   bindScan(addIntake, false);
@@ -296,7 +296,17 @@ function intakeErr(title, text, action) { GLF.beep(false); scanLog.unshift({ ok:
 function addIntake(raw) {
   var code = String(raw || '').trim().toUpperCase(); if (!code) return;
   var r = GLF.findByAnyCode(code);
-  if (!r) return intakeErr(code + ' — не найден', 'Этот код не привязан ни к одному заказу.', '<button class="btn sm" type="button" data-create="' + E(code) + '">Создать заказ</button>');
+  if (!r) {
+    var cl = GLF.clientByScan(code);
+    if (cl) {
+      var pend = [];
+      GLF.ordersOf(cl.id).forEach(function (o) { o.parcels.forEach(function (p) { if (!p.receivedAt && !GLF.parcelIssued(o, p) && !inBasket.some(function (b) { return b.track === p.track; })) pend.push(o.code + '|' + p.track); }); });
+      GLF.beep(true);
+      scanLog.unshift({ ok: true, title: 'Клиент: ' + cl.name, text: E(cl.code) + (cl.erkCode ? ' · ERK ' + E(cl.erkCode) : '') + ' · ' + (pend.length ? 'ожидают приёмки посылок: ' + pend.length : 'нет посылок, ожидающих приёмки'), action: (pend.length ? '<button class="btn sm green" type="button" data-addall="' + E(pend.join(',')) + '">Добавить ' + pend.length + '</button> ' : '') + '<button class="btn sm" type="button" data-newfor="' + E(cl.id) + '">Создать заказ</button>' });
+      drawLog(); return;
+    }
+    return intakeErr(code + ' — не найден', 'Этот код не привязан ни к одному заказу или клиенту.', '<button class="btn sm" type="button" data-create="' + E(code) + '">Создать заказ</button>');
+  }
   var o = r.order, c = GLF.client(o.clientId), targets;
   if (r.parcel) {
     if (GLF.parcelIssued(o, r.parcel)) return intakeErr(code + ' — посылка уже выдана', E(o.code) + ' · ' + E(c.name));
@@ -344,12 +354,14 @@ function drawLog() {
   var el = $('#log'); if (!el) return;
   el.innerHTML = scanLog.slice(0, 8).map(function (l) { return '<div class="card"><span class="ic" style="background:' + (l.ok ? 'var(--ok)' : 'var(--bad)') + '">' + (l.ok ? '✓' : '!') + '</span><div style="flex:1;min-width:0"><b>' + E(l.title) + '</b><div class="muted">' + l.text + '</div></div>' + (l.action ? l.action : '') + '</div>'; }).join('');
   el.querySelectorAll('[data-create]').forEach(function (b) { b.onclick = function () { createOrder({ track: b.getAttribute('data-create') }); }; });
+  el.querySelectorAll('[data-newfor]').forEach(function (b) { b.onclick = function () { createOrder({ clientId: b.getAttribute('data-newfor') }); }; });
+  el.querySelectorAll('[data-addall]').forEach(function (b) { b.onclick = function () { b.getAttribute('data-addall').split(',').forEach(function (x) { var v = x.split('|'); if (!inBasket.some(function (q) { return q.track === v[1]; })) inBasket.push({ code: v[0], track: v[1] }); }); b.remove(); drawBasket(); }; });
 }
 
 /* ---------- Выдача: сканируем несколько посылок, выдаём только отсканированные ---------- */
 var outB = { clientId: null, items: [] };
 function vIssue() {
-  $('#app').innerHTML = '<div class="card" style="margin-bottom:16px"><h2>Выдача клиенту</h2><p class="muted" style="margin-top:-6px">Сканируйте посылки подряд: трек-номер подрядчика (одна посылка) или код заказа с этикетки (все принятые посылки заказа). Выдаются только отсканированные посылки, остальные останутся в пункте выдачи.</p><form id="sf"><label class="sr" for="sc">Код</label><input class="in scan" id="sc" autocomplete="off" placeholder="Сканируйте код…"></form>' + scanTools() + '<div id="issMsg" style="margin-top:10px;font-weight:600"></div></div><div id="iss"></div>';
+  $('#app').innerHTML = '<div class="card" style="margin-bottom:16px"><h2>Выдача клиенту</h2><p class="muted" style="margin-top:-6px">Сканируйте посылки подряд: трек-номер подрядчика (одна посылка), код заказа с этикетки (все принятые посылки заказа) или QR клиента ERK / код GLF (покажет клиента и его готовые посылки). Выдаются только отсканированные посылки, остальные останутся в пункте выдачи.</p><form id="sf"><label class="sr" for="sc">Код</label><input class="in scan" id="sc" autocomplete="off" placeholder="Сканируйте код…"></form>' + scanTools() + '<div id="issMsg" style="margin-top:10px;font-weight:600"></div></div><div id="iss"></div>';
   var sc = $('#sc'); if (!btMode && window.innerWidth > 760) sc.focus();
   $('#sf').onsubmit = function (e) { e.preventDefault(); addIssue(sc.value); sc.value = ''; if (btMode || window.innerWidth > 760) sc.focus(); };
   bindScan(addIssue, false);
@@ -358,7 +370,12 @@ function vIssue() {
 function issMsg(t, ok) { var el = $('#issMsg'); if (el) { el.textContent = t; el.style.color = ok ? 'var(--ok)' : 'var(--bad)'; } GLF.beep(ok); }
 function addIssue(raw) {
   var code = String(raw || '').trim().toUpperCase(); if (!code) return;
-  var r = GLF.findByAnyCode(code); if (!r) return issMsg(code + ' — код не найден', false);
+  var r = GLF.findByAnyCode(code);
+  if (!r) {
+    var cl = GLF.clientByScan(code); if (!cl) return issMsg(code + ' — код не найден', false);
+    if (outB.clientId && outB.clientId !== cl.id) return issMsg(code + ' — это другой клиент (' + cl.name + '). Сначала выдайте или очистите текущий список.', false);
+    outB.clientId = cl.id; issMsg('✓ Клиент: ' + cl.name + ' (' + cl.code + (cl.erkCode ? ' · ERK ' + cl.erkCode : '') + '). Сканируйте посылки или нажмите «+ Добавить».', true); drawIssue(); return;
+  }
   var o = r.order, c = GLF.client(o.clientId), targets;
   if (outB.clientId && o.clientId !== outB.clientId) return issMsg(code + ' — посылка другого клиента (' + c.name + '). Сначала выдайте или очистите текущий список.', false);
   if (r.parcel) {
@@ -380,6 +397,7 @@ function drawIssue() {
   var c = GLF.client(outB.clientId), inB = function (t) { return outB.items.some(function (b) { return b.track === t; }); };
   var list = GLF.ordersOf(c.id).filter(function (o) { return !o.issuedAt && (GLF.readyParcels(o).length || outB.items.some(function (b) { return b.code === o.code; })); });
   var h = '<div class="card" style="margin-bottom:14px"><div class="row"><div style="min-width:0"><b style="font-size:20px">' + E(c.name) + '</b><div class="muted">' + E(c.code) + ' · ' + E(GLF.fmtPhone(c.phone)) + ' · ' + E(c.city) + '</div></div><span class="sp"></span><button class="btn sm light" type="button" id="issClear">Очистить список</button></div></div><div style="display:flex;flex-direction:column;gap:10px">';
+  if (!list.length) h += '<div class="card muted">У клиента нет посылок, готовых к выдаче.</div>';
   list.forEach(function (o) {
     var st = GLF.status(o), t = GLF.totals(o), left = o.parcels.filter(function (p) { return !GLF.parcelIssued(o, p); }), sel = left.filter(function (p) { return inB(p.track); }).length;
     h += '<div class="card" style="padding:14px 16px"><div class="row" style="gap:8px"><b>' + E(o.code) + '</b><span class="badge ' + st.cls + '">' + st.text + '</span><span class="sp"></span>' + (t.isPaid ? '<span class="badge b-ok">Оплачен</span>' : '<span class="badge b-bad">Ожидает оплаты · ' + GLF.moneyMap(t.rest) + '</span><button class="btn sm green" type="button" data-pay="' + E(o.code) + '">Оплата получена</button>') + '</div><div class="muted" style="margin:4px 0 6px">' + E(o.description) + '</div>';
@@ -410,9 +428,9 @@ function vClients() {
   $('#app').innerHTML = '<div class="row" style="margin-bottom:14px"><label class="sr" for="q">Поиск</label><input class="in" id="q" style="flex:1 1 280px" placeholder="Код, имя, телефон, логин или город"><button class="btn" type="button" id="newClient">+ Создать клиента</button></div><div id="list"></div>';
   var draw = function () {
     var q = $('#q').value.trim().toLowerCase(), db = GLF.load();
-    var list = db.clients.filter(function (c) { return !q || [c.code, c.name, c.phone, c.login, c.city].concat((c.codeHistory || []).map(function (h) { return h.code; })).join(' ').toLowerCase().indexOf(q) >= 0; });
-    var h = '<div class="tbl"><table><thead><tr><th>Код</th><th>ФИО</th><th>Телефон</th><th>Город</th><th>Логин</th><th>Заказов</th><th>Долг</th></tr></thead><tbody>';
-    list.forEach(function (c) { var os = GLF.ordersOf(c.id), debt = os.filter(function (o) { return !GLF.totals(o).isPaid; }).length; h += '<tr class="click" data-client="' + c.id + '"><td><b>' + E(c.code) + '</b></td><td>' + E(c.name) + '</td><td>' + E(GLF.fmtPhone(c.phone)) + '</td><td>' + E(c.city) + '</td><td>' + E(c.login) + '</td><td>' + os.length + '</td><td>' + (debt ? '<span class="badge b-bad">' + debt + ' заказ.</span>' : '—') + '</td></tr>'; });
+    var list = db.clients.filter(function (c) { return !q || [c.code, c.erkCode, c.name, c.phone, c.login, c.city].concat((c.codeHistory || []).map(function (h) { return h.code; })).join(' ').toLowerCase().indexOf(q) >= 0; });
+    var h = '<div class="tbl"><table><thead><tr><th>Код</th><th>Код ERK</th><th>ФИО</th><th>Телефон</th><th>Город</th><th>Логин</th><th>Заказов</th><th>Долг</th></tr></thead><tbody>';
+    list.forEach(function (c) { var os = GLF.ordersOf(c.id), debt = os.filter(function (o) { return !GLF.totals(o).isPaid; }).length; h += '<tr class="click" data-client="' + c.id + '"><td><b>' + E(c.code) + '</b></td><td>' + (c.erkCode ? E(c.erkCode) : '<span class="muted">—</span>') + '</td><td>' + E(c.name) + '</td><td>' + E(GLF.fmtPhone(c.phone)) + '</td><td>' + E(c.city) + '</td><td>' + E(c.login) + '</td><td>' + os.length + '</td><td>' + (debt ? '<span class="badge b-bad">' + debt + ' заказ.</span>' : '—') + '</td></tr>'; });
     $('#list').innerHTML = h + '</tbody></table></div>';
   };
   $('#q').oninput = draw; $('#newClient').onclick = createClient; draw();
@@ -427,6 +445,7 @@ function createClient() {
     '<label class="f">Велаят<select class="in" name="region">' + regions + '</select></label>' +
     '<label class="f">Город<input class="in" name="city"></label>' +
     '<label class="f">Логин<input class="in" name="login" autocomplete="off"></label>' +
+    '<label class="f">Код ERK (необязательно)<input class="in" name="erk" placeholder="E377676" autocomplete="off" style="text-transform:uppercase"></label>' +
     '<label class="f">Временный пароль<div class="row" style="gap:6px;flex-wrap:nowrap"><input class="in" name="pass" autocomplete="off" value="' + genPass() + '"><button class="btn sm light" type="button" id="gp" style="height:44px">Новый</button></div></label>' +
     '<label class="f full">Код клиента (подставлен автоматически, можно изменить)<div class="row" style="gap:6px;flex-wrap:nowrap"><input class="in" name="code" autocomplete="off" style="text-transform:uppercase;font-weight:800;color:var(--blue)"><button class="btn sm light" type="button" id="gc" style="height:44px">Новый</button></div></label>' +
     '<div class="full" id="cerr" style="color:var(--bad);font-weight:600;font-size:13px"></div><div class="full row"><button class="btn" type="submit">Создать клиента</button><label class="row" style="gap:8px;font-weight:600"><input type="checkbox" id="thenOrder" style="width:18px;height:18px"> сразу создать заказ</label></div></form>', true);
@@ -451,7 +470,8 @@ function createClient() {
     if (db.clients.some(function (c) { return c.login === login; })) return err('Такой логин уже занят');
     if (f.pass.value.length < 6) return err('Пароль — не короче 6 символов');
     var code = f.code.value.trim().toUpperCase(), ce = codeError(code, null); if (ce) return err(ce);
-    var c = { id: 'c' + Date.now(), code: code, name: f.name.value.trim(), phone: phone, email: email, region: f.region.value, city: f.city.value.trim(), login: login, pass: f.pass.value, created: new Date().toISOString(), byAdmin: true };
+    var erk = f.erk.value.trim().toUpperCase(), xe = erkError(erk, null); if (xe) return err(xe);
+    var c = { id: 'c' + Date.now(), code: code, erkCode: erk, name: f.name.value.trim(), phone: phone, email: email, region: f.region.value, city: f.city.value.trim(), login: login, pass: f.pass.value, created: new Date().toISOString(), byAdmin: true };
     db.clients.push(c); GLF.save(); m.close(); render();
     if (m.el.querySelector('#thenOrder').checked) { createOrder({ clientId: c.id }); GLF.toast('Клиент ' + c.code + ' создан'); return; }
     GLF.modal('<h2>Клиент создан</h2><div style="font-size:28px;font-weight:800;color:var(--blue)">' + E(c.code) + '</div><p>' + E(c.name) + ' · ' + E(GLF.fmtPhone(c.phone)) + '</p><div class="card" style="padding:14px 16px"><div>Логин: <b>' + E(c.login) + '</b></div><div>Временный пароль: <b>' + E(c.pass) + '</b></div></div><p class="muted">Передайте клиенту код, логин и пароль (SMS или лично). Пароль больше нигде не показывается.</p><div class="row"><button class="btn" type="button" id="co2">+ Создать заказ</button><button class="btn ghost" type="button" id="card2">Карточка клиента</button></div>');
@@ -462,10 +482,11 @@ function createClient() {
 }
 function openClient(id) {
   var c = GLF.client(id), os = GLF.ordersOf(id);
-  var m = GLF.modal('<h2 style="font-size:22px">' + E(c.name) + ' <span class="badge b-blue">' + E(c.code) + '</span> <button class="btn sm light" type="button" id="editCode">Изменить код</button></h2>' + (c.codeHistory && c.codeHistory.length ? '<div class="muted" style="margin:-6px 0 12px">Прежние коды: ' + c.codeHistory.map(function (h) { return E(h.code) + ' (до ' + GLF.fdate(h.until) + ')'; }).join(', ') + '</div>' : '') + '<div class="grid3" style="margin-bottom:16px"><div><span class="muted">Телефон</span><br><b>' + E(GLF.fmtPhone(c.phone)) + '</b></div><div><span class="muted">Email</span><br><b>' + E(c.email || '—') + '</b></div><div><span class="muted">Город</span><br><b>' + E(c.city) + ', ' + E(GLF.regionName(c.region)) + '</b></div><div><span class="muted">Логин</span><br><b>' + E(c.login) + '</b></div><div><span class="muted">Зарегистрирован</span><br><b>' + GLF.fdate(c.created) + '</b></div></div>' +
+  var m = GLF.modal('<h2 style="font-size:22px">' + E(c.name) + ' <span class="badge b-blue">' + E(c.code) + '</span> <button class="btn sm light" type="button" id="editCode">Изменить код</button></h2><div class="row" style="margin:-4px 0 12px;gap:8px"><span class="muted">Код ERK:</span><b>' + (c.erkCode ? E(c.erkCode) : '—') + '</b><button class="btn sm ghost" type="button" id="editErk">' + (c.erkCode ? 'Изменить' : 'Привязать') + '</button></div>' + (c.codeHistory && c.codeHistory.length ? '<div class="muted" style="margin:-6px 0 12px">Прежние коды: ' + c.codeHistory.map(function (h) { return E(h.code) + ' (до ' + GLF.fdate(h.until) + ')'; }).join(', ') + '</div>' : '') + '<div class="grid3" style="margin-bottom:16px"><div><span class="muted">Телефон</span><br><b>' + E(GLF.fmtPhone(c.phone)) + '</b></div><div><span class="muted">Email</span><br><b>' + E(c.email || '—') + '</b></div><div><span class="muted">Город</span><br><b>' + E(c.city) + ', ' + E(GLF.regionName(c.region)) + '</b></div><div><span class="muted">Логин</span><br><b>' + E(c.login) + '</b></div><div><span class="muted">Зарегистрирован</span><br><b>' + GLF.fdate(c.created) + '</b></div></div>' +
     '<div class="row" style="margin-bottom:12px"><h2 style="margin:0">Заказы · ' + os.length + '</h2><span class="sp"></span><button class="btn sm" type="button" id="co">+ Создать заказ</button></div>' + orderTable(os), true);
   m.el.querySelector('#co').onclick = function () { m.close(); createOrder({ clientId: id }); };
   m.el.querySelector('#editCode').onclick = function () { editClientCode(id, function () { m.close(); render(); openClient(id); }); };
+  m.el.querySelector('#editErk').onclick = function () { editErkCode(id, function () { m.close(); render(); openClient(id); }); };
   m.el.addEventListener('click', function (e) { var r = e.target.closest('[data-order]'); if (r) openOrder(r.getAttribute('data-order')); });
 }
 /* Код клиента: латиница и цифры, уникальный; не должен совпадать с префиксом заказов другого клиента */
@@ -476,6 +497,23 @@ function codeError(code, selfId) {
   if (other) return 'Код ' + code + ' уже занят клиентом ' + other.name;
   if (db.orders.some(function (o) { return o.clientId !== selfId && o.code.indexOf(code + '-') === 0; })) return 'С этим кодом уже есть заказы другого клиента';
   return '';
+}
+/* Код клиента в системе ERK (QR-наклейка поставщика). Сканер на приёмке и выдаче узнаёт по нему клиента */
+function erkError(code, selfId) {
+  if (!code) return '';
+  if (!/^E\d{4,8}$/.test(code)) return 'Код ERK: буква E и цифры, например E377676';
+  var other = GLF.load().clients.filter(function (c) { return c.id !== selfId && c.erkCode === code; })[0];
+  return other ? 'Код ERK ' + code + ' уже привязан к клиенту ' + other.name + ' (' + other.code + ')' : '';
+}
+function editErkCode(id, done) {
+  var c = GLF.client(id);
+  var m = GLF.modal('<h2 style="font-size:22px">Код ERK</h2><p class="muted" style="margin-top:-6px">' + E(c.name) + ' · ' + E(c.code) + '</p><form id="xf"><label class="f">Код клиента в ERK<input class="in" name="erk" value="' + E(c.erkCode || '') + '" placeholder="E377676" autocomplete="off" style="text-transform:uppercase;font-weight:800;font-size:18px"></label><p class="muted">Номер с наклейки ERK (QR для поставщика). После привязки сканирование этого QR на приёмке или выдаче сразу покажет клиента и его посылки. Оставьте пустым, чтобы отвязать.</p><div id="xerr" style="color:var(--bad);font-weight:600;font-size:13px;margin-bottom:10px"></div><button class="btn" type="submit">Сохранить</button></form>');
+  var f = m.el.querySelector('#xf'); f.erk.focus();
+  f.onsubmit = function (e) {
+    e.preventDefault(); var v = f.erk.value.trim().toUpperCase(), er = erkError(v, id);
+    if (er) { m.el.querySelector('#xerr').textContent = er; return; }
+    c.erkCode = v; GLF.save(); m.close(); GLF.toast(v ? 'Код ERK ' + v + ' привязан' : 'Код ERK отвязан'); if (done) done();
+  };
 }
 function editClientCode(id, done) {
   var c = GLF.client(id), n = GLF.ordersOf(id).length;
