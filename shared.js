@@ -48,9 +48,9 @@ var GLF = (function () {
       o('GLFAG7741-0001', 'c5', 27, 'Светильники', [p('YT2611000888', 2, 9.6, 0.09, 3)], { amount: 40, currency: 'USD' }, null, [pay(26, 40, 'USD')], null)
     ];
     var products = [
-      { id: 'p1', title: 'Детские комбинезоны, зима', description: 'Размеры 80–122, несколько расцветок. Под заказ из Китая.', price: 290, currency: 'TMT', image: '', video: '' },
-      { id: 'p2', title: 'Беспроводные наушники', description: 'Шумоподавление, до 30 часов работы. Под заказ.', price: 35, currency: 'USD', image: '', video: '' },
-      { id: 'p3', title: 'Органайзеры для кухни', description: 'Набор из 6 контейнеров. Под заказ.', price: 120, currency: 'TMT', image: '', video: '' }
+      { id: 'p1', title: 'Детские комбинезоны, зима', description: 'Размеры 80–122, несколько расцветок. Под заказ из Китая.', price: 290, currency: 'TMT', photos: [], video: '' },
+      { id: 'p2', title: 'Беспроводные наушники', description: 'Шумоподавление, до 30 часов работы. Под заказ.', price: 35, currency: 'USD', photos: [], video: '' },
+      { id: 'p3', title: 'Органайзеры для кухни', description: 'Набор из 6 контейнеров. Под заказ.', price: 120, currency: 'TMT', photos: [], video: '' }
     ];
     var requests = [{ id: 'r1', phone: '+99364987654', login: 'dovlet', newPass: 'dovlet2026', at: ago(0, 9), status: 'new' }];
     return { v: 2, clients: clients, tracker: tracker, orders: orders, products: products, requests: requests, chats: seedChats(), currencies: ['TMT', 'USD', 'CNY'], warehouse: { name: 'Склад Иу (Китай)', address: '[АДРЕС СКЛАДА НА КИТАЙСКОМ]', phone: '[ТЕЛЕФОН СКЛАДА]' } };
@@ -244,6 +244,35 @@ var GLF = (function () {
   }
   function issueDocHtml(doc) { return receiptHtml(Object.keys(doc.items).map(order), client(doc.clientId), doc.no, doc.at, doc.items); }
 
+  /* ---------- Медиа витрины (фото и видео) — хранятся локально, без внешних ссылок.
+     В демо — в IndexedDB этого браузера; в рабочей версии — в хранилище на нашем сервере. ---------- */
+  var mediaDb = null, mediaUrls = {};
+  function idb() {
+    if (mediaDb) return mediaDb;
+    mediaDb = new Promise(function (res, rej) { var r = indexedDB.open('glf_media', 1); r.onupgradeneeded = function () { r.result.createObjectStore('files'); }; r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; });
+    return mediaDb;
+  }
+  function mediaPut(file) {
+    var id = 'm' + Date.now() + Math.floor(Math.random() * 1e6);
+    return idb().then(function (d) { return new Promise(function (res, rej) { var tx = d.transaction('files', 'readwrite'); tx.objectStore('files').put({ blob: file, type: file.type, name: file.name, size: file.size }, id); tx.oncomplete = function () { res(id); }; tx.onerror = function () { rej(tx.error); }; tx.onabort = function () { rej(tx.error || new Error('Нет места для файла')); }; }); });
+  }
+  function mediaUrl(id) {
+    if (mediaUrls[id]) return Promise.resolve(mediaUrls[id]);
+    return idb().then(function (d) { return new Promise(function (res) { var r = d.transaction('files').objectStore('files').get(id); r.onsuccess = function () { var v = r.result; if (!v) return res(''); mediaUrls[id] = URL.createObjectURL(v.blob); res(mediaUrls[id]); }; r.onerror = function () { res(''); }; }); });
+  }
+  function mediaDel(ids) {
+    ids = (ids || []).filter(Boolean); if (!ids.length) return Promise.resolve();
+    return idb().then(function (d) { var tx = d.transaction('files', 'readwrite'); ids.forEach(function (id) { tx.objectStore('files').delete(id); if (mediaUrls[id]) { URL.revokeObjectURL(mediaUrls[id]); delete mediaUrls[id]; } }); });
+  }
+  /* Подставляет локальные файлы во все элементы с data-media внутри root */
+  function hydrateMedia(root) {
+    (root || document).querySelectorAll('[data-media]').forEach(function (el) {
+      var id = el.getAttribute('data-media'); el.removeAttribute('data-media');
+      mediaUrl(id).then(function (u) { if (u) el.src = u; else el.alt = 'Файл недоступен в этом браузере'; });
+    });
+  }
+  function productPhotos(p) { return (p.photos || []).concat(p.image && !(p.photos || []).length ? ['legacy:' + p.image] : []); }
+
   function toast(msg) { var t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2600); }
   function modal(html, wide) {
     var bg = document.createElement('div'); bg.className = 'modal-bg';
@@ -255,5 +284,5 @@ var GLF = (function () {
   }
   function beep(ok) { try { var C = window.AudioContext || window.webkitAudioContext; var ac = new C(); var o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = ok ? 1250 : 320; g.gain.value = 0.08; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + (ok ? 0.12 : 0.35)); } catch (e) {} }
 
-  return { load: load, reload: reload, save: save, reset: reset, REGIONS: REGIONS, esc: esc, fdate: fdate, money: money, moneyMap: moneyMap, normPhone: normPhone, phoneOk: phoneOk, fmtPhone: fmtPhone, regionName: regionName, client: client, clientByCode: clientByCode, order: order, ordersOf: ordersOf, findByAnyCode: findByAnyCode, nextOrderCode: nextOrderCode, newClientCode: newClientCode, trackEvents: trackEvents, status: status, totals: totals, payStatus: payStatus, timelineHtml: timelineHtml, sumParcels: sumParcels, barcodeSvg: barcodeSvg, qrSvg: qrSvg, receiptHtml: receiptHtml, parcelIssued: parcelIssued, readyParcels: readyParcels, issueParcels: issueParcels, issuesOf: issuesOf, issueDocHtml: issueDocHtml, toast: toast, modal: modal, beep: beep, chatOf: chatOf, sendClient: sendClient, sendOp: sendOp, chatHtml: chatHtml };
+  return { load: load, reload: reload, save: save, reset: reset, REGIONS: REGIONS, esc: esc, fdate: fdate, money: money, moneyMap: moneyMap, normPhone: normPhone, phoneOk: phoneOk, fmtPhone: fmtPhone, regionName: regionName, client: client, clientByCode: clientByCode, order: order, ordersOf: ordersOf, findByAnyCode: findByAnyCode, nextOrderCode: nextOrderCode, newClientCode: newClientCode, trackEvents: trackEvents, status: status, totals: totals, payStatus: payStatus, timelineHtml: timelineHtml, sumParcels: sumParcels, barcodeSvg: barcodeSvg, qrSvg: qrSvg, receiptHtml: receiptHtml, parcelIssued: parcelIssued, readyParcels: readyParcels, issueParcels: issueParcels, issuesOf: issuesOf, issueDocHtml: issueDocHtml, mediaPut: mediaPut, mediaUrl: mediaUrl, mediaDel: mediaDel, hydrateMedia: hydrateMedia, productPhotos: productPhotos, toast: toast, modal: modal, beep: beep, chatOf: chatOf, sendClient: sendClient, sendOp: sendOp, chatHtml: chatHtml };
 })();
